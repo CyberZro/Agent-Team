@@ -119,6 +119,23 @@ Added 2026-12-10, all PROPOSED. Source: the requester's list of 111 tools and fo
 | PACK-64 | Added 2026-12-12. Tool lines planned above an agent's ceiling. Nine cards name Bill as planner of ACTIVE or HUMAN_ONLY tools (Prowler and ScoutSuite ACTIVE; tcpdump, TShark, Wireshark, Docker Bench for Security, kube-bench, Linux-Exploit-Suggester and Scapy HUMAN_ONLY), while his ceiling is `analysis`. Scapy also puts Bill at Stage 5, Cotton's stage, and Linux-Exploit-Suggester puts Cotton at Stage 6, Bill's stage. | kept as the cards have them, stated as proposals: a planner writes a tool line and a human operator executes it; Bill runs nothing ([stage-tool-map](../_shared/reference/tool-catalog/stage-tool-map.md), [tool-classes](../_shared/reference/tool-catalog/tool-classes.md)). Nothing runs while R-2026-014 stands. | Hood names who may plan each of those cards. Changing a card's `planner` field is a catalog change in Hank's lane, then `index.py` |
 | PACK-65 | Added 2026-12-12. The four report platforms (CherryTree, Dradis, Ghostwriter, Obsidian) carry Peggy as planner at Stage 7, while PACK-53 keeps client data off every hosted reporting platform, so the map's Stage 7 row reads Markdown only today. | Markdown only. The planner field records who would propose a platform; it is not a decision to use one. | Hood allows a named platform for a named engagement, with where its data lives, recorded through approval-ledger. Or the planner field is cleared on those cards |
 
+## Review-and-build session (2026-12-12)
+
+Added 2026-12-12, all PROPOSED. Source: a review-and-build session whose user asked for every agent to be reviewed and then built up on four axes (quality, execution, accuracy, performance). The session's user answered four questions before any file changed. **Those answers are the session user's. They carry no Hood message id, they are not Hood approval, and they clear no gate in this pack.** They are recorded here so a reader can see why each default below differs from the earlier rows. The review, the answers and the run record are in `_meta/provenance.md`.
+
+| Question put to the session's user | Answer chosen | Earlier rows it bears on |
+|---|---|---|
+| May `AGENT.md` files be edited? | Loadout rows for new skills, plus any sentence a new skill makes false. Tools, ceiling, lane and model stay untouched. | PACK-08, PACK-10 |
+| May skill descriptions be rewritten? | Yes: every description to 250 characters or fewer, and the listing baseline lowered. | PACK-40, PACK-61 |
+| May the eval suite be run? | Yes, in the build container with `--no-publish`, capped at 40 USD in total. | PACK-28, PACK-60 |
+| How far should enforcement go? | Tested proposals only, under `setup/`, not wired into the plugin. | PACK-07, PACK-12 |
+
+Each change made under one of these answers gets its own row below when it lands, so the table never describes work that has not been done.
+
+| # | Decision | Default shipped | To reverse |
+|---|---|---|---|
+| PACK-66 | Leave the operator's scope-gate state folder out of `_meta/SHA256SUMS`. The gate writes `.cyberzro/audit.jsonl` at the pack root on every tool call, so `index.py --check` reported `SHA256SUMS` stale in any working tree the gate watches. | `index.py` skips `.cyberzro` at the pack root only, as it does `.git`. The same folder name anywhere below the root is still hashed, so a planted copy makes `SHA256SUMS` stale (two self-test cases). A `.gitignore` keeps the folder out of commits. | remove `(".cyberzro",)` from `SKIP` in `_tools/index.py` and its two self-test cases, delete `.gitignore`, run `index.py` |
+
 ## Check
 
 Hood answers each row in his own message. The answer and its message id go in the live action log, and only then does the row's tag change from PROPOSED.

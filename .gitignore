@@ -1,0 +1,6 @@
+# Operator scope-gate state (audit log, engagement record). Never part of the pack.
+.cyberzro/
+
+# Python bytecode. Scripts run with -B, so this should never appear.
+__pycache__/
+*.pyc
