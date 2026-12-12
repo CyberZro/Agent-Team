@@ -1,0 +1,109 @@
+{
+  "_about": "sha256 pins of live files exactly as recorded in the handoff brief (front matter: generated 2026-12-08T01:38:39-06:00; its parts are timestamped 2026-12-06 03:24 to 03:34 CT). A snapshot, not truth: recompute on the box with _tools/pin_check.py. A re-derived skill in this pack was written against the summary of the file pinned here, never against the file itself.",
+  "source": "HANDOFF_FOR_CLAUDE_CODE.md, draft v0.1, by Hank Hill",
+  "live_root": "/workspace/cyberzro",
+  "workspace": {
+    "AGENTS.md": {
+      "version": "0.11",
+      "sha256": "602ef912ece10b3a6358f5333b608d0c86c7482e81ed02803a9ed802afc57713"
+    },
+    "CONTEXT.md": {
+      "version": "0.9-draft",
+      "sha256": "457f7359ecdd7b438aa0f02f41333391921cc0abf570c139db4455b84f22cd52"
+    },
+    "governance/risk-register.md": {
+      "version": "0.6-draft",
+      "sha256": "bfdbd5b7c29b13f2d3cfae5bf75983e215e4fb7695ab52e2c12289da735c63fa"
+    },
+    "governance/2026-12-06-walk-test-example-com.md": {
+      "version": "not recorded in the brief",
+      "sha256": "c7cf5c1d5ed9e962030afc908f02c17cd1ea51fdf78218cd1f3994ec1d618e69"
+    }
+  },
+  "skills": {
+    "roe-least-agency": {
+      "live_version": "0.3-draft",
+      "skill_md": "skills/roe-least-agency/SKILL.md",
+      "skill_md_sha256": "8e9aff92c3dea9574d058eb74d072ea38121ce952ffbc38a2d7466ec0553b53d",
+      "script": "skills/roe-least-agency/scripts/roe-check.sh",
+      "script_sha256": "db9b371f01ceb0d6a5d416d5d607b824728ad7d0948bd8ecb8b9cbdd6c0325ed"
+    },
+    "engagement-pipeline": {
+      "live_version": "0.3-draft",
+      "skill_md": "skills/engagement-pipeline/SKILL.md",
+      "skill_md_sha256": "b3049faf6e369c0ce3048cd9036ff67cbfc1d5517a29ca28e5b224877c5c83e9",
+      "script": null,
+      "script_sha256": null
+    },
+    "risk-register": {
+      "live_version": "0.3-draft",
+      "skill_md": "skills/risk-register/SKILL.md",
+      "skill_md_sha256": "fa01586f983c2c9851282f2f48243c172c93a27c48de62b1bdb50c500df2bf00",
+      "script": "skills/risk-register/scripts/risk-register-check.sh",
+      "script_sha256": "09bce640fa118362ec19733edcd12bd5f46212eafc8bc16e6aad2fd4afa36c20"
+    },
+    "daily-governance-integrity-audit": {
+      "live_version": "0.3-draft",
+      "skill_md": "skills/daily-governance-integrity-audit/SKILL.md",
+      "skill_md_sha256": "12dca1a2e2926889004db25823bf8810d93a98eaac881b600dd48dc9e4301ce2",
+      "script": "skills/daily-governance-integrity-audit/scripts/daily-audit-check.sh",
+      "script_sha256": "c54f99fe56064fc192a17bce30760287272950e4ad8c8060fcc778235886523e"
+    },
+    "passive-recon-delta": {
+      "live_version": "0.3-draft",
+      "skill_md": "skills/passive-recon-delta/SKILL.md",
+      "skill_md_sha256": "cc14d7c2a134293ee0e4e2ba4864018ebabd3349c17115a92db21eb48cb70b4e",
+      "script": "skills/passive-recon-delta/scripts/verify-delta.sh",
+      "script_sha256": "f79ed8df0266823ab8590c90e75d1dff86cd332b562afc0165635f340bde0ad1"
+    },
+    "intel-ingestion-graph-promotion": {
+      "live_version": "0.2-draft",
+      "skill_md": "skills/intel-ingestion-graph-promotion/SKILL.md",
+      "skill_md_sha256": "05d58ea1fe996ea2e5fd1fe31c312d7d03a23b0095db0e9262ee1fadc1fc2687",
+      "script": "skills/intel-ingestion-graph-promotion/scripts/verify-promotion.sh",
+      "script_sha256": "84ebbaf41ef4e5ddcfaf61688e04d41fb13cd39e23297aec74a53dcc2a08d3c9"
+    },
+    "red-team-campaign": {
+      "live_version": "0.1-draft",
+      "skill_md": "skills/red-team-campaign/SKILL.md",
+      "skill_md_sha256": "44a25fbc4b31872b8a063aada173a9c6bd4b9b0f0ce4d6fa44324b9466ae272f",
+      "script": null,
+      "script_sha256": null
+    },
+    "detection-engineering": {
+      "live_version": "0.1-draft",
+      "skill_md": "skills/detection-engineering/SKILL.md",
+      "skill_md_sha256": "a794ad4c056211bd4579720a3948b3320399d4e47bc3b87159c4f1175f7ca2d5",
+      "script": "skills/detection-engineering/scripts/detection-check.sh",
+      "script_sha256": "af8e149db94f3558a67492504176deaf70a935da85f486ad111ebef28a6d1995"
+    },
+    "report-generation": {
+      "live_version": "0.1-draft",
+      "skill_md": "skills/report-generation/SKILL.md",
+      "skill_md_sha256": "00c297542891a12e81016204233a434c507f303c6d260c11db47a10b44bf5d66",
+      "script": "skills/report-generation/scripts/report-check.sh",
+      "script_sha256": "7ef45170c47ec78c8a84354e08721caff675a9256b01a6d6a0afa9b5820ec0b2"
+    },
+    "proposal-sow-generation": {
+      "live_version": "0.1-draft",
+      "skill_md": "skills/proposal-sow-generation/SKILL.md",
+      "skill_md_sha256": "384450263b5e98a254bcca8b09d2ab48c8bcb7e96d70e75736fb8ae7bbb642a2",
+      "script": "skills/proposal-sow-generation/scripts/sow-check.sh",
+      "script_sha256": "1ca43c3ae0d8b952ac0b9f187ffe0264ea88098ff9341b0bf3b85a95c35c7346"
+    },
+    "client-asset-record-library": {
+      "live_version": "0.1-draft",
+      "skill_md": "skills/client-asset-record-library/SKILL.md",
+      "skill_md_sha256": "ff0613dc149304c74f8f9536376343ad6af2d0c72af5356d1bbeac737fcbbe7b",
+      "script": "skills/client-asset-record-library/scripts/asset-library-check.sh",
+      "script_sha256": "d2ac3fbb699dc54bc43817b2995a51863725f33f73e48de03296061a3e3fb551"
+    },
+    "purple-scale-and-test-suite": {
+      "live_version": "0.1-draft",
+      "skill_md": "skills/purple-scale-and-test-suite/SKILL.md",
+      "skill_md_sha256": "d470a55b575e8b1bddb632363dcf7ccd44db01e0fb4f0f7a720a5cdc45ef6cf7",
+      "script": "skills/purple-scale-and-test-suite/scripts/purple-check.sh",
+      "script_sha256": "b82f3dc818eadc65de63425550dd60880a67e64808fd9f6688aa3fd9c1b84026"
+    }
+  }
+}
