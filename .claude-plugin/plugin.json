@@ -1,0 +1,37 @@
+{
+  "name": "cyberzro-bots",
+  "version": "0.1.0",
+  "description": "Skills-first CyberZro bot team: eight thin agent records (six on the roster, two proposed) and 27 skills in per-agent and shared folders. Draft, signoff pending Hank Hood. Grants no authority. Ships no hooks, MCP servers or commands.",
+  "author": {
+    "name": "CyberZro"
+  },
+  "keywords": [
+    "cyberzro",
+    "agent-skills",
+    "icm",
+    "governance",
+    "least-agency",
+    "ai-security"
+  ],
+  "agents": [
+    "./bots/bill-dauterive/AGENT.md",
+    "./bots/bobby/AGENT.md",
+    "./bots/boomhauer/AGENT.md",
+    "./bots/cotton-hill/AGENT.md",
+    "./bots/dale-gribble/AGENT.md",
+    "./bots/hank-hill/AGENT.md",
+    "./bots/kahn/AGENT.md",
+    "./bots/peggy-hill/AGENT.md"
+  ],
+  "skills": [
+    "./_shared/skills",
+    "./bots/bill-dauterive/skills",
+    "./bots/bobby/skills",
+    "./bots/boomhauer/skills",
+    "./bots/cotton-hill/skills",
+    "./bots/dale-gribble/skills",
+    "./bots/hank-hill/skills",
+    "./bots/kahn/skills",
+    "./bots/peggy-hill/skills"
+  ]
+}

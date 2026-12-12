@@ -1,0 +1,63 @@
+---
+name: Sliver
+slug: sliver
+category: Exploitation
+class: exploit-and-post-exploitation-framework
+also_listed: none
+tool_kind: framework
+upstream: GitHub BishopFox/sliver
+licence: GPL-3.0
+licence_class: copyleft
+maintenance: active
+gate_snapshot: 2026-12-10 research-run parse; live gate wins; gate file hash not recorded
+gate_live_tier: unclassified
+gate_visibility: gui-or-daemon
+proposed_tier: HUMAN_ONLY
+effective_tier: HUMAN_ONLY
+modes: default use = HUMAN_ONLY @ target-host
+target_contact: target-host
+stage: 5
+planner: cotton
+executor: human-operator
+agent_exec: none
+state: catalogued
+bars: none
+gate_proposal: accepted-blind
+detection_opportunity: Network: mutual-TLS, DNS or HTTP beacons with regular timing.
+decision: none
+framework_ids: S0633
+id_source: ATT&CK software entry page S0633 (Sliver), fetched 2026-12-10 in the verify run
+claims: unverified
+reviewed: 2026-12-10
+---
+# sliver - Sliver
+
+## 1 What it is
+Open-source cross-platform adversary emulation and C2 framework. Kind: framework.
+
+## 2 Gate view
+- A GUI or daemon acts outside any Bash command, so the gate never sees the action (snapshot: unclassified, gui-or-daemon).
+- Highest mode: default use, HUMAN_ONLY. Planning tier: HUMAN_ONLY, never below the gate.
+- The gate gives this step no protection. Controls are procedural: a human operator runs it, each plan line cites an RoE clause and says gate_blind yes, and the run goes in the tool-use register, which is detective and self-reported, not a wall.
+- Gate proposal: accepted-blind. No Bash rule can express it (GP-05).
+
+## 3 Data and legal risk
+- Holds captured data and operator keys; keep local.
+- Implants require explicit RoE, cleanup plan, sandbox.
+- Licence: GPL-3.0 (copyleft). Supply chain: Official BishopFox repo. No sourced lookalike found.
+
+## 4 Planner use
+- Planner: cotton. A plan may name it only in a tool line (slug, mode, tier, evidence, detect), never as a command, flag, payload or target string.
+- Modes: default use (HUMAN_ONLY, target-host). Stage 5.
+- Any mode with contact stays blocked while R-2026-014 stands, and then needs a signed RoE and Hood's own message id.
+
+## 5 Detection and purple pairing
+- Leads from the research run (unverified, untrusted-derived, never a rule source): Network: mutual-TLS, DNS or HTTP beacons with regular timing. EDR: unsigned binaries making persistent outbound connections. DNS logs: high volume of unusual subdomain queries.
+- Question for Bill: which telemetry would show this, and is there a DET record keyed on this slug?
+
+## 6 Evidence and output
+- Expected output: L2 to L3: session logs and operator transcripts.
+- Raw output goes to the engagement evidence folder and is hashed before any summary; a summary is never evidence.
+
+## 7 Does not authorise
+This card authorises no install, run, contact, scope entry or spend. Approval is only a signed RoE plus Hood's own chat message id.
