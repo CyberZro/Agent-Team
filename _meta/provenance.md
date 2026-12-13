@@ -245,3 +245,23 @@ The mean of all cells is 4.5.
 Findings: 118. None critical, 21 high, 71 medium, 26 low. Of the 92 high and medium findings, the verifiers confirmed 38, confirmed 54 in part (a real defect, with a claim that went too far) and refuted none. **The 26 low findings were not verified.** The reviewers also listed 128 changes needed to reach 10; 78 can be made in the repository and 50 need Hood or the operator.
 
 **Not seen by any reviewer:** the live box, the live skill bodies, any transcript or tool-call log, and any eval result.
+
+### Doc alignment, free grader tests and a rating proposal (Dec 13)
+
+**The request.** The session's user asked the builder to carry out its recommendations with no paid model use ("No paid eval runs"), and to keep every hold. That answer is the user's, not Hood's: it narrows spending and approves nothing (PACK-77).
+
+**Doc alignment (PACK-78).** Nine workers, each limited to its own paths, brought skill bodies and references in line with the eight scripts made fail-closed at `f5ee738`. Their input was 100 routed changes and 19 doc findings from the Dec 12 review. Three reviewers, one per batch of three units, read every diff against the code and ran probes; each returned "repair needed", with 3, 5 and 2 findings. Three repair agents fixed 8 of the 10 and routed 2 outside their paths; the builder fixed those 2 (the pipeline contract's Dale signoff line and `setup/install.md` section 4) and one more line it found (`setup/agent-record-proposals/CONTEXT.md`, AP-10). Two script changes came out of the round: `verify_evidence.py --self-test` now counts a case that crashes as wrong and still prints its summary, and `report_draft_lint.py` reads an inline code span such as ```` ```x``` ```` as text, not as the start of a fence. Each was shown red before green. The workers, reviewers and repair agents are AI, not human practitioners. Self-test counts recorded in earlier sections are left as they were: they record those rounds.
+
+**Free grader tests (PACK-80).** `_tools/grader_check.py` runs each `last_message` regex grader the way the CLI does (JavaScript syntax, ASCII classes, `$` at the very end only), offline, against sample answers in a case's `answers/` folder. Its self-test was also checked by mutation: disabling G04, the `$` rewrite, `re.ASCII`, G03 or G06 each made exactly one case wrong. On the pack it reports 42 cases, 3 regex graders, no sample answers yet, and 42 WARN: 40 cases have no deterministic grader (G06), and 2 have regex graders that no sample tests (G05).
+
+**Rating proposal (PACK-79).** `setup/severity-model-proposal.md` is a proposal for Hood. The CVSS v4.0 metric names, values and severity bands, and the four SSVC outcomes and five decision points, were read on 2026-12-13 from the FIRST specification and the CISA SSVC page. Nothing in the report skill changes until Hood answers.
+
+**Checks at the end (Dec 13).**
+
+| Check | Result |
+|---|---|
+| `validate.py` | 8 agents, 27 skills, 42 eval cases: 0 FAIL, 5 WARN |
+| `sh _tools/run_checks.sh` | 111 steps, 0 failed (75 of them usage steps) |
+| self-tests | 25 scripts, 1,815 cases, 0 wrong. New: `grader_check.py` 59. Changed since the Dec 12 record: `verify_evidence.py` 76, `report_draft_lint.py` 72 |
+| `grader_check.py` | 42 cases, 3 regex graders, 0 sample answers, 0 FAIL, 42 WARN |
+| eval runs | none: no case has been run, so no performance claim is made |

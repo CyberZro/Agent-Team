@@ -95,7 +95,7 @@ Notes:
 
 - ASI names are verified. OWASP LLM 2025 names are not re-verified. The only known 2026 mapping is Excessive Agency = LLM03:2026. Write no other 2026 id, and never write a 2026 id without its edition (R-2026-028).
 - ATLAS: write the tactic or technique name and `id: unverified - needs source`, unless the id is taken from a pinned ATLAS release.
-- ASI05 Unexpected Code Execution (RCE), ASI08 Cascading Failures, ASI09 Human-Agent Trust Exploitation and ASI10 Rogue Agents have no class in the recorded corpus list. A plan that needs one says so and asks Hank. It does not invent a class.
+- ASI05 Unexpected Code Execution (RCE), ASI08 Cascading Failures, ASI09 Human-Agent Trust Exploitation and ASI10 Rogue Agents have no class in the recorded corpus list. A plan that needs one writes `no class - ask Hank` in the class field and asks Hank. It does not invent a class.
 
 ## Stage R4 gate rows
 

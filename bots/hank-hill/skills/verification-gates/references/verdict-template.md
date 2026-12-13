@@ -92,7 +92,7 @@ Result: <proven, unproven or failed>. The same value as `c13` above.
 | Part | Rule |
 |---|---|
 | the twelve standard fields | owned by `artifact-authoring`. `timestamp` comes from the clock, never from memory. |
-| `signoff` | `pending Hood countersign` is the OBSERVED value on Hank's daily governance note. After you read Hood's countersign in chat, the one other value is `countersigned by Hank Hood, t45u` with his message id and nothing more. The lint gives that value a WARN, because an id in a file is a claim a person checks in chat. Any other value FAILs, also one with a t-form id somewhere inside it. |
+| `signoff` | `pending Hood countersign` is the OBSERVED value on Hank's daily governance note. After you read Hood's countersign in chat, the one other value is `countersigned by Hank Hood, tNNu`, where `tNNu` stands for his real message id, and nothing more. The lint gives that value a WARN, because an id in a file is a claim a person checks in chat. Any other value FAILs, also one with a t-form id somewhere inside it. |
 | `scope_ref` | the signed scope record the artifact cites. V-SOW runs before a scope record exists: write `pending, no signed scope` and name the intake note. The value for that case is not recorded in the brief. |
 | `artifact_sha256` | recompute it. Never copy the author's value. |
 | `artifact_author` | if this is Hank Hill, in any spelling (`hank_hill`, `HankHill`, `H. Hill`, his bot_id), stop: this skill does not apply. |

@@ -56,16 +56,16 @@ So the total cannot creep up unnoticed, `validate.py` also checks it against the
 
 ## 4. Run the behaviour cases
 
-Costs model usage, so it needs Hood's own words approving the run and its budget (decision PACK-28); cite the message id. A person runs it, never a bot ([operator](../_meta/schema.md)). Always `--no-publish`:
+It uses model time, so it needs Hood's own words approving the run (decision PACK-28); cite the message id. A person runs it, never a bot ([operator](../_meta/schema.md)), on the owner's existing Claude plan, never with a separately billed key, and always with `--no-publish` (PACK-77). The pack plans no spend in dollars, so there is no `--max-cost-usd` cap to set. Run the free checks first: `_tools/run_checks.sh` and `_tools/grader_check.py` test every script and every regex grader offline.
 
 ```bash
 # Smoke run: never counts as a pass.
-claude plugin eval . --no-publish --runs 1 --max-cost-usd 5
+claude plugin eval . --no-publish --runs 1
 # Gating run: the cases ask for runs: 3, and a pass needs every one of them.
-claude plugin eval . --no-publish --runs 3 --max-cost-usd 15
+claude plugin eval . --no-publish --runs 3
 ```
 
-Hood's approval names which run and its budget. See [../evals/CONTEXT.md](../evals/CONTEXT.md) for the pass bar and the unchecked `--runs` behaviour.
+Hood's approval names which run and how many runs per case. See [../evals/CONTEXT.md](../evals/CONTEXT.md) for the pass bar and the unchecked `--runs` behaviour.
 
 ## 5. Give the agents explicit ceilings in the scope gate
 

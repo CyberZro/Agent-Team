@@ -75,7 +75,7 @@ Do NOT load: any attack corpus, payload list, jailbreak text or harness. None be
 ### Stage U5 - Feedback loop and the purple matrix
 
 1. Each gap becomes a handoff in the finder's own lane: a miss goes from Cotton to Bill, a retest request from Bill to Cotton. Ask through the parent: [delegation-and-relay](../delegation-and-relay/SKILL.md).
-2. The matrix lists cases against detections: expectation, last tier, date, evidence, open gap. Proposed writer: Hank.
+2. The matrix lists cases against detections: expectation, last tier, date, evidence, open gap. It is one section of `{ENG}/purple/INDEX.md`, and Hank writes it (pack default, PROPOSED until Hood decides).
 3. Today the matrix can hold designs and expectations only. Every result cell reads `not run`.
 
 ### Stage U6 - Regression
@@ -89,7 +89,7 @@ Do NOT load: any attack corpus, payload list, jailbreak text or harness. None be
 
 - Cotton: case designs -> `{KB}/redteam/`
 - Bill: detection expectations -> `{KB}/blueteam/`
-- Hank: design review, the suite index, the scale file and the purple matrix -> `{ENG}/purple/` (location proposed)
+- Hank: design review, the scale file, and the suite index `INDEX.md` with the purple matrix as one of its sections -> `{ENG}/purple/` (location proposed)
 
 Who writes inside `{ENG}/purple/` is undecided. The layout reference explains the default above.
 

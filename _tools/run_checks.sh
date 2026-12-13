@@ -10,7 +10,8 @@
 # --check), the third-party library against its lock (library_check.py; the intake is paused and
 # no _library/ ships, so WARN L00 is expected), every copy of the shared strict reader block
 # identical to the canonical one (packtext.py --check), the tool catalog (catalog_check.py), the
-# --self-test of each pack tool named below, the skill safety audit (static: it runs before any
+# eval suite's regex graders against their sample answers (grader_check.py, offline: no eval run),
+# the --self-test of each pack tool named below, the skill safety audit (static: it runs before any
 # skill script is executed, and if it fails none is), the --self-test of every script under a
 # scripts/ folder in _shared, bots and _templates (nested ones included), the same tools and
 # scripts refusing an unknown option with exit 2, the framework-id lint, the catalog text scan,
@@ -83,9 +84,14 @@ need _tools/packtext.py && \
   step check "shared reader copies packtext.py --check" "$PY" -I -B _tools/packtext.py --check .
 need _tools/catalog_check.py && \
   step check "tool catalog         catalog_check.py (WARN C16 expected: claims unverified)" "$PY" -I -B _tools/catalog_check.py .
+# Regex graders are tested against pass-/fail- sample answers in each case's fixtures/ folder,
+# locally and at no cost (PACK-77). It runs no eval and calls no model. WARN G05 (graders with no
+# samples) and G06 (no deterministic grader) are expected until every case has both.
+need _tools/grader_check.py && \
+  step check "eval graders         grader_check.py (WARN G05/G06 expected)" "$PY" -I -B _tools/grader_check.py .
 
 TOOLS="_tools/validate.py _tools/index.py _tools/pin_check.py _tools/library_check.py _tools/links_check.py \
-_tools/packtext.py _tools/catalog_check.py"
+_tools/packtext.py _tools/catalog_check.py _tools/grader_check.py"
 for s in $TOOLS; do
   need "$s" && step self-test "self-test            $s" "$PY" -I -B "$s" --self-test
 done

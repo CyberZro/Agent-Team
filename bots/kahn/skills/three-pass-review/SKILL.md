@@ -47,7 +47,7 @@ Do NOT load: the author's reasoning, chat, transcript, draft notes, or any accou
 
 Question: is it correct and complete, and does every claim rest on evidence a reader can find?
 
-1. Every statement of fact (a finding, a change, a removal, a count, a date) has an evidence path and a sha256. One without is a blocker.
+1. Every statement of fact (a finding, a change, a removal, a count, a date, a result) about a target, a system or a run has an evidence path and a sha256. One without is a blocker. This binds every evidence-bearing artifact: a recon, red-team, detection, incident or report artifact, a `check.md`, a gate or audit note. In a skill folder, a plan or a governance note, a procedural step, a rule or a cited rule id is not a statement of fact and needs no evidence path; a claim there about the live system, a run or a result still does.
 2. Every sha256 is 64 hex characters and sits beside the path it belongs to. You have no shell: you check that hashes are cited and well formed. You do not recompute them, and you say so under `not verified`.
 3. Open the cited evidence where you can read it. A path you cannot open is `not verified`, never "fine".
 4. The artifact agrees with itself: counts, dates, ids, statuses, and front matter against body.

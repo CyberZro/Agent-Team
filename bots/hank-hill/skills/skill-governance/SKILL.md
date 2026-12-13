@@ -55,7 +55,7 @@ Run the one stage the request is about. A new skill passes through Stages 1 to 7
 
 ### Stage 3 - static safety audit
 
-1. Run `python3 -I -B scripts/skill_audit.py <skill-folder>`. Expect `0 FAIL`.
+1. Run `python3 -I -B scripts/skill_audit.py <skill-folder>`. Expect `0 FAIL` and at least 1 file scanned in the summary line. A folder in which nothing was scanned is FAIL A02, never a clean result. A folder that could not be listed is FAIL A03. A script (`.py`, `.sh`, `.bash`, `.zsh`, `.ksh`, or any file in a `scripts` folder) that could not be scanned is FAIL FS02.
 2. Read every WARN yourself and record what it is. Check ids, allowlists and limits: [references/audit-checks.md](references/audit-checks.md).
 3. No shell in this session: audit by reading, against the same check list, and write "audited by reading, script not run".
 4. The audit reads. It never runs the skill's own scripts, and never anything from a review tree (R12).
@@ -108,7 +108,7 @@ Run the one stage the request is about. A new skill passes through Stages 1 to 7
 
 ## Check
 
-Run `python3 -I -B scripts/skill_audit.py <skill-folder>` and expect `0 FAIL` in the summary line. Put the command and that line in a `check.md` beside the lifecycle record, first line `pass` or `fail: <why>`. A clean scan is no evidence in what was scanned. It is not a review and not an approval.
+Run `python3 -I -B scripts/skill_audit.py <skill-folder>` and expect `0 FAIL` in the summary line. The line reads `N file(s) scanned under P path(s), U not scanned, S folder(s) skipped by name (names)[, L folder(s) not listed]: F FAIL, W WARN; ...`. A path under which nothing was scanned is FAIL A02. Put the command and the whole summary line, not only the FAIL count, in a `check.md` beside the lifecycle record, first line `pass` or `fail: <why>`. A clean scan is no evidence in what was scanned. It is not a review and not an approval.
 
 ## Stop conditions
 

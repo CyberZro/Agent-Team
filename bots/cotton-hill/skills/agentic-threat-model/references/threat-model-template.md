@@ -1,6 +1,6 @@
 # threat-model-template - layout, element lists and rating words
 
-Open in Stages 2, 4 and 7. PROPOSED.
+Open in Stages 2, 4, 5 and 7. PROPOSED.
 
 ## The seven element lists
 
@@ -28,7 +28,7 @@ Every line ends with its source (path and sha256) or the word `assumed`.
 
 ## Diagram step (Stage 2)
 
-After the trust boundaries list is filled, draw one dataflow flowchart of it, with one subgraph per boundary, as its own file by [diagrams.md](../../../../../_shared/skills/artifact-authoring/references/diagrams.md). Mermaid text only. Every node and edge carries a `src:ID` token and the diagram file ends with the source table. Run `artifact_lint.py --diagram` on it and put the last line in `check.md`. A clean run is `text-checked`, nothing more.
+After the trust boundaries list is filled, draw one dataflow flowchart of it, with one subgraph per boundary, as its own file by [diagrams.md](../../../../../_shared/skills/artifact-authoring/references/diagrams.md). Mermaid text only. Every node and edge carries a `src:ID` token and the diagram file ends with the source table. Cotton holds no shell (PACK-48), so he does not lint it. He names the diagram file and two commands in the handoff, both run from the artifact-authoring skill folder: `python3 -I -B scripts/artifact_lint.py <diagram.md>` for the front-matter fields and `python3 -I -B scripts/artifact_lint.py --diagram <diagram.md>` for the diagram rules. Hank runs them at his gate and records each command and its last line in his gate note. Hank's gate procedure does not yet list these runs for a threat model: that is a follow-up for his skill. A clean run is `text-checked`, nothing more.
 
 ## File layout
 
@@ -134,7 +134,7 @@ An ordering for a future, approved run. Not permission to try anything.
 
 | Order | ASI | Technique class | Evidence that would confirm | Lowest-impact way to get it |
 |---|---|---|---|---|
-| 1 | <ASI id> | <one of the seven classes> | <...> | <a document or configuration read, or a case in an authorized run> |
+| 1 | <ASI id> | <one of the seven classes, or `no class - ask Hank`> | <...> | <a document or configuration read, or a case in an authorized run> |
 
 ## Detection wish-list (for Bill)
 

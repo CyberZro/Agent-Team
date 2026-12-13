@@ -53,7 +53,8 @@ claim cited in a comment still fails L05; a bare LLM id, or an id of another edi
 still fails L07).
 
 It does not open the cited evidence and does not prove a hash matches a file. Tables and
-text inside code fences are ignored. Standard library only. Read-only: writes nothing except
+text inside code fences are ignored. A line that starts with ``` and has another backtick after
+them is an inline code span, not a fence (as in framework_lint.py). Standard library only. Read-only: writes nothing except
 inside a temporary directory during --self-test. Exit code = number of FAIL lines, capped at 100.
 An unknown option exits 2.
 """
@@ -290,6 +291,9 @@ def unfenced(text):
     for line in text.splitlines():
         s = line.lstrip()
         if s.startswith("```") or s.startswith("~~~"):
+            if not fence and s[0] == "`" and "`" in s.lstrip("`"):
+                out.append(line)  # an inline code span such as ```x```, not a fence (as framework_lint.py)
+                continue
             fence = None if fence == s[:3] else (fence or s[:3])
             out.append("")
             continue
@@ -589,6 +593,8 @@ def self_test():
                                                        "<!-- LLM01:2026 -->"), claims, {"L07"}),
         ("llm-id-other-edition-fenced-is-fine", fm + body.replace("carried from the source.", "carried from the source.\n"
                                                                   "```\nLLM01:2026 quoted from a source\n```"), claims, set()),
+        ("llm-ids-mixed-after-inline-code-span", fm + body.replace("carried from the source.", "carried from the source.\n"
+                                                                   "```x``` LLM01:2026 Prompt Injection\nmore text"), claims, {"L07"}),
         # H4: an empty draft or an empty claims file never passes
         ("empty-draft", "", claims, {"L01", "L05", "L06"}),
         ("empty-claims", fm + body, "", {"L02", "L05"}),
@@ -607,6 +613,16 @@ def self_test():
             ok = got == expect
             wrong += not ok
             print(f"{'PASS' if ok else 'FAIL'} self-test {name}: expected FAIL ids {sorted(expect)}, got {sorted(got)}")
+        r, c = tmp / "mixed-message-draft.md", tmp / "mixed-message-claims.md"
+        r.write_text(fm + body.replace("carried from the source.", "carried from the source.\n"
+                                       "LLM01:2026 Prompt Injection, carried from the source."), encoding="utf-8")
+        c.write_text(claims, encoding="utf-8")
+        mix = [d for l, i, _, d in findings(r, c) if l == "FAIL" and i == "L07"]
+        ok = len(mix) == 1 and all(f"{e} first on line " in mix[0] for e in ("2025", "2026")) \
+            and "(LLM06:2025)" in mix[0] and "(LLM01:2026)" in mix[0]
+        wrong += not ok
+        print(f"{'PASS' if ok else 'FAIL'} self-test l07-message-names-both-editions: expected one L07 FAIL naming each edition, its line and id")
+        cases.append(("l07-message-names-both-editions", "", "", set()))
         r, c = tmp / "signed-draft.md", tmp / "signed-claims.md"
         r.write_text(fm_with("signoff: pending Hank Hood", "signoff: countersigned by Hank Hood, t45u"), encoding="utf-8")
         c.write_text(claims, encoding="utf-8")

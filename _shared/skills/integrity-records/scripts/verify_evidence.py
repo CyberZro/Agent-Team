@@ -560,14 +560,27 @@ def run(sums, logs, allow_foreign_layout=False):
     return fails
 
 
-def self_test():
+def self_test(_setup_fault=False):
+    """Every case runs its check inside the harness (hardening rule H2): an exception in a case is a
+    FAIL line for that case, and the next case still runs. An exception outside a case (fixture
+    setup) is one more wrong case and ends the run. Either way the summary line is printed and
+    the return value is the number of wrong cases. `_setup_fault` lets the self-test prove that."""
     now = datetime(2026, 12, 8, 12, 0, 0, tzinfo=timezone(timedelta(hours=-6)))
     tmp = Path(tempfile.mkdtemp(prefix="verify-evidence-selftest-"))
     wrong = total = 0
 
+    def crashed(name, e):
+        print(f"FAIL self-test {name}: crash {e.__class__.__name__}: {e}")
+
     def report(name, got, want_fail, want_warn):
         nonlocal wrong, total
         total += 1
+        try:
+            got = got()
+        except Exception as e:  # a crash counts as wrong (H2)
+            wrong += 1
+            crashed(name, e)
+            return
         fails = {cid for level, cid, _ in got if level == "FAIL"}
         warns = {cid for level, cid, _ in got if level == "WARN"}
         clean_case = not want_fail and not want_warn
@@ -607,97 +620,99 @@ def self_test():
         return f
 
     try:
-        report("good folder, passed as a folder", check_sums(folder("good")), set(), set())
-        report("good folder, passed as the file", check_sums(folder("good2") / SUMS_NAME), set(), set())
-        report("no SHA256SUMS", check_sums(tmp / "nowhere"), {"E00"}, set())
+        if _setup_fault:
+            raise RuntimeError("injected fixture fault")
+        report("good folder, passed as a folder", lambda: check_sums(folder("good")), set(), set())
+        report("good folder, passed as the file", lambda: check_sums(folder("good2") / SUMS_NAME), set(), set())
+        report("no SHA256SUMS", lambda: check_sums(tmp / "nowhere"), {"E00"}, set())
         d = folder("missing"); (d / "crt-sh.json").unlink()
-        report("a listed file is missing", check_sums(d), {"E02"}, set())
+        report("a listed file is missing", lambda: check_sums(d), {"E02"}, set())
         d = folder("changed"); (d / "crt-sh.json").write_text('{"fixture": "edited"}\n', encoding="utf-8")
-        report("a listed file was changed", check_sums(d), {"E03"}, set())
+        report("a listed file was changed", lambda: check_sums(d), {"E03"}, set())
         d = folder("unlisted"); (d / "late.json").write_text("{}\n", encoding="utf-8")
-        report("a file was added and not listed", check_sums(d), {"E04"}, set())
+        report("a file was added and not listed", lambda: check_sums(d), {"E04"}, set())
         d = folder("malformed"); add_line(d, "not a checksum line")
-        report("a malformed line", check_sums(d), {"E01"}, set())
+        report("a malformed line", lambda: check_sums(d), {"E01"}, set())
         d = folder("escape"); add_line(d, f"{h1}  ../outside.txt")
-        report("a path that leaves the folder", check_sums(d), {"E05"}, set())
+        report("a path that leaves the folder", lambda: check_sums(d), {"E05"}, set())
         d = folder("twice"); add_line(d, f"{h1}  crt-sh.json")
-        report("a path listed twice with different hashes", check_sums(d), {"E06"}, set())
+        report("a path listed twice with different hashes", lambda: check_sums(d), {"E06"}, set())
         d = tmp / "empty"; d.mkdir(); (d / SUMS_NAME).write_text("\n", encoding="utf-8")
-        report("an empty list", check_sums(d), {"E07"}, set())
+        report("an empty list", lambda: check_sums(d), {"E07"}, set())
 
         chain = "{KB}/recon/2026-12-06-chain.md"
         good = log("good-log.md", row(),
                    row(path=chain, new=h2, time="2026-12-06T03:05:00-06:00", hood="t99u"),
                    row(path=chain, prior=h2, new=h3, time="2026-12-06T03:10:00-06:00", hood="t99u") + " | note: fixture")
-        report("good log", check_log(good, now), set(), set())
-        report("log that cannot be read", check_log(tmp / "no-such-log.md", now), {"L00"}, set())
-        report("log with no lines in the format", check_log(log("prose.md", "Nothing was changed today."), now), {"L01"}, set())
-        report("an empty log", check_log(raw("empty-log.md", b""), now), {"L01"}, set())
+        report("good log", lambda: check_log(good, now), set(), set())
+        report("log that cannot be read", lambda: check_log(tmp / "no-such-log.md", now), {"L00"}, set())
+        report("log with no lines in the format", lambda: check_log(log("prose.md", "Nothing was changed today."), now), {"L01"}, set())
+        report("an empty log", lambda: check_log(raw("empty-log.md", b""), now), {"L01"}, set())
         report("a log with no lines, --allow-foreign-layout gives WARN L01",
-               check_log(log("foreign.md", "Nothing was changed today."), now, allow_foreign_layout=True), set(), {"L01"})
+               lambda: check_log(log("foreign.md", "Nothing was changed today."), now, allow_foreign_layout=True), set(), {"L01"})
         report("--allow-foreign-layout does not soften a FAIL in a log that has lines",
-               check_log(log("foreign-bad.md", row(new="abc123")), now, allow_foreign_layout=True), {"L03"}, set())
-        report("a field is missing", check_log(log("nofield.md", "- path: {KB}/x.md | prior: (new) | new: " + h1), now), {"L02"}, set())
-        report("a hash is not a sha256", check_log(log("badhash.md", row(new="abc123")), now), {"L03"}, set())
-        report("prior equals new", check_log(log("same.md", row(prior=h1, new=h1)), now), set(), {"L04"})
-        report("time has no offset", check_log(log("notz.md", row(time="2026-12-06T03:00:00")), now), {"L05"}, set())
-        report("time is in the future", check_log(log("future.md", row(time="2099-01-01T00:00:00-06:00")), now), {"L06"}, set())
-        report("time is UTC, not Central", check_log(log("utc.md", row(time="2026-12-06T09:00:00Z")), now), set(), {"L07"})
-        report("hood is a paraphrase", check_log(log("claim.md", row(hood="Hood approved this")), now), {"L08"}, set())
-        report("a deletion with no id", check_log(log("deleted.md", row(prior=h1, new="(deleted)")), now), {"L08"}, set())
-        report("a broken chain", check_log(log("chain.md", row(path=chain, new=h1),
+               lambda: check_log(log("foreign-bad.md", row(new="abc123")), now, allow_foreign_layout=True), {"L03"}, set())
+        report("a field is missing", lambda: check_log(log("nofield.md", "- path: {KB}/x.md | prior: (new) | new: " + h1), now), {"L02"}, set())
+        report("a hash is not a sha256", lambda: check_log(log("badhash.md", row(new="abc123")), now), {"L03"}, set())
+        report("prior equals new", lambda: check_log(log("same.md", row(prior=h1, new=h1)), now), set(), {"L04"})
+        report("time has no offset", lambda: check_log(log("notz.md", row(time="2026-12-06T03:00:00")), now), {"L05"}, set())
+        report("time is in the future", lambda: check_log(log("future.md", row(time="2099-01-01T00:00:00-06:00")), now), {"L06"}, set())
+        report("time is UTC, not Central", lambda: check_log(log("utc.md", row(time="2026-12-06T09:00:00Z")), now), set(), {"L07"})
+        report("hood is a paraphrase", lambda: check_log(log("claim.md", row(hood="Hood approved this")), now), {"L08"}, set())
+        report("a deletion with no id", lambda: check_log(log("deleted.md", row(prior=h1, new="(deleted)")), now), {"L08"}, set())
+        report("a broken chain", lambda: check_log(log("chain.md", row(path=chain, new=h1),
                                                row(path=chain, prior=h2, new=h3, time="2026-12-06T03:10:00-06:00")), now), {"L09"}, set())
-        report("a time that goes backwards", check_log(log("back.md", row(), row(path=chain, time="2026-12-06T02:00:00-06:00")), now), set(), {"L10"})
+        report("a time that goes backwards", lambda: check_log(log("back.md", row(), row(path=chain, time="2026-12-06T02:00:00-06:00")), now), set(), {"L10"})
 
         # 2026-12-10 re-verification findings (CRIT-04, CRIT-05, CRIT-06, CRIT-10) and the shared reader's tricks.
         other = "{KB}/recon/other.md"
         dele = dict(prior=h1, new="(deleted)", time="2026-12-06T03:05:00-06:00")
         report("CRIT-04 a deletion cites a parent reminder id",
-               check_log(log("del-pt.md", row(), row(hood="pt99u", **dele)), now), {"L08"}, set())
+               lambda: check_log(log("del-pt.md", row(), row(hood="pt99u", **dele)), now), {"L08"}, set())
         report("CRIT-04 a gated write cites only a parent reminder id",
-               check_log(log("write-pt.md", row(hood="pt99u")), now), {"L08"}, set())
+               lambda: check_log(log("write-pt.md", row(hood="pt99u")), now), {"L08"}, set())
         report("CRIT-04 a deletion id with Arabic-Indic digits is unreadable",
-               check_log(log("del-arabic.md", row(), row(hood="t" + chr(0x0669) * 2 + "u", **dele)), now), {"L00"}, set())
+               lambda: check_log(log("del-arabic.md", row(), row(hood="t" + chr(0x0669) * 2 + "u", **dele)), now), {"L00"}, set())
         report("hood is a paraphrase that contains an id",
-               check_log(log("claim-id.md", row(hood="Hood approved in t45u")), now), {"L08"}, set())
+               lambda: check_log(log("claim-id.md", row(hood="Hood approved in t45u")), now), {"L08"}, set())
         report("hood is an id with a trailing claim",
-               check_log(log("id-claim.md", row(hood="t45u (approved)")), now), {"L08"}, set())
-        report("hood is an s-form id", check_log(log("s-form.md", row(hood="t3s2")), now), set(), set())
+               lambda: check_log(log("id-claim.md", row(hood="t45u (approved)")), now), {"L08"}, set())
+        report("hood is an s-form id", lambda: check_log(log("s-form.md", row(hood="t3s2")), now), set(), set())
         for i, (label, mark, key) in enumerate((("+ marker", "+", "path"), ("1. marker", "1.", "path"),
                                                 ("1) marker", "1)", "path"), ("capitalised Path key", "-", "Path"),
                                                 ("bold key", "-", "**path:**"), ("blockquote", "> -", "path"))):
             bad = row(path=other, prior=h2, new="(deleted)", time="2026-12-06T03:05:00-06:00")
             bad = bad.replace("- path:", f"{mark} {key}" + ("" if key.endswith(":**") else ":"), 1)
             report(f"CRIT-05 a deletion written with a {label} still needs an id",
-                   check_log(log(f"del-marker-{i}.md", row(), bad), now), {"L08"}, set())
+                   lambda: check_log(log(f"del-marker-{i}.md", row(), bad), now), {"L08"}, set())
         report("CRIT-05 a line in log form that does not parse is not skipped",
-               check_log(log("loose.md", row().replace("- path:", "- path", 1)), now), {"L02"}, set())
+               lambda: check_log(log("loose.md", row().replace("- path:", "- path", 1)), now), {"L02"}, set())
         report("CRIT-10 fullwidth digits in the time",
-               check_log(log("fullwidth.md", row(time=chr(0xFF12) + chr(0xFF10) + chr(0xFF12) + chr(0xFF16)
+               lambda: check_log(log("fullwidth.md", row(time=chr(0xFF12) + chr(0xFF10) + chr(0xFF12) + chr(0xFF16)
                                                  + "-12-06T03:00:00-06:00")), now), {"L05"}, set())
         report("an offset with 75 minutes is not a time",
-               check_log(log("offset75.md", row(time="2026-12-06T03:00:00-06:75")), now), {"L05"}, set())
+               lambda: check_log(log("offset75.md", row(time="2026-12-06T03:00:00-06:75")), now), {"L05"}, set())
         report("a zero-width space hides a deletion line",
-               check_log(log("zwsp.md", row(), row(path=other, prior=h2, new="(deleted)").replace(
+               lambda: check_log(log("zwsp.md", row(), row(path=other, prior=h2, new="(deleted)").replace(
                    "path:", "pa" + chr(0x200B) + "th:", 1)), now), {"L00"}, set())
         report("a line separator inside a log line",
-               check_log(log("u2028.md", row() + chr(0x2028) + row(path=other)), now), {"L00"}, set())
-        report("a log that is not UTF-8", check_log(raw("latin1.md", b"# log\n\n" + row().encode() + b" \xe9\n"), now),
+               lambda: check_log(log("u2028.md", row() + chr(0x2028) + row(path=other)), now), {"L00"}, set())
+        report("a log that is not UTF-8", lambda: check_log(raw("latin1.md", b"# log\n\n" + row().encode() + b" \xe9\n"), now),
                {"L00"}, set())
         report("an HTML comment hides a deletion line",
-               check_log(log("comment-del.md", row(), "<!-- " + row(path=other, prior=h2, new="(deleted)") + " -->"), now),
+               lambda: check_log(log("comment-del.md", row(), "<!-- " + row(path=other, prior=h2, new="(deleted)") + " -->"), now),
                {"L11"}, set())
         report("an HTML comment hides the line that mends a broken chain",
-               check_log(log("comment-chain.md", row(path=chain, new=h1),
+               lambda: check_log(log("comment-chain.md", row(path=chain, new=h1),
                              "<!--\n" + row(path=chain, prior=h1, new=h2, time="2026-12-06T03:05:00-06:00") + "\n-->",
                              row(path=chain, prior=h2, new=h3, time="2026-12-06T03:10:00-06:00")), now),
                {"L09", "L11"}, set())
         report("log front matter with a duplicate key",
-               check_log(raw("fm-dup.md", "---\nid: a\nid: b\n---\n" + row() + "\n"), now), {"L00"}, set())
+               lambda: check_log(raw("fm-dup.md", "---\nid: a\nid: b\n---\n" + row() + "\n"), now), {"L00"}, set())
         report("log front matter with a space before a colon",
-               check_log(raw("fm-space.md", "---\nid : a\n---\n" + row() + "\n"), now), {"L00"}, set())
+               lambda: check_log(raw("fm-space.md", "---\nid : a\n---\n" + row() + "\n"), now), {"L00"}, set())
         report("log front matter with a continuation line is read as one value",
-               check_log(raw("fm-fold.md", "---\nid: a\ntitle: one\n  two\n---\n" + row() + "\n"), now), set(), set())
+               lambda: check_log(raw("fm-fold.md", "---\nid: a\ntitle: one\n  two\n---\n" + row() + "\n"), now), set(), set())
 
         def sums_for(d, *names):
             (d / SUMS_NAME).write_text("".join(f"{sha256_file(d / n)}  {n}\n" for n in names), encoding="utf-8")
@@ -714,34 +729,34 @@ def self_test():
         d = tmp / "ev-link-dir"; d.mkdir(); (d / "crt-sh.json").write_text("{}\n", encoding="utf-8")
         if try_link(d / "linked", out):
             sums_for(d, "crt-sh.json", "linked/secret.json")
-            report("CRIT-06 a listed file behind a symbolic link to a folder outside", check_sums(d), {"E05", "E08"}, set())
+            report("CRIT-06 a listed file behind a symbolic link to a folder outside", lambda: check_sums(d), {"E05", "E08"}, set())
         d = tmp / "ev-unlisted-link-dir"; d.mkdir(); (d / "crt-sh.json").write_text("{}\n", encoding="utf-8")
         if try_link(d / "unlisted-dir", out):
             sums_for(d, "crt-sh.json")
-            report("CRIT-06 an unlisted symbolic link to a folder", check_sums(d), {"E08"}, set())
+            report("CRIT-06 an unlisted symbolic link to a folder", lambda: check_sums(d), {"E08"}, set())
         d = tmp / "ev-link-file"; d.mkdir(); (d / "crt-sh.json").write_text("{}\n", encoding="utf-8")
         if try_link(d / "alias.json", "crt-sh.json"):
             sums_for(d, "crt-sh.json", "alias.json")
-            report("CRIT-06 a listed file is a symbolic link inside the folder", check_sums(d), {"E08"}, set())
+            report("CRIT-06 a listed file is a symbolic link inside the folder", lambda: check_sums(d), {"E08"}, set())
         d = tmp / "ev-broken-link"; d.mkdir(); (d / "crt-sh.json").write_text("{}\n", encoding="utf-8")
         if try_link(d / "gone.json", "no-such-file.json"):
             sums_for(d, "crt-sh.json")
-            report("CRIT-06 an unlisted broken symbolic link", check_sums(d), {"E08"}, set())
+            report("CRIT-06 an unlisted broken symbolic link", lambda: check_sums(d), {"E08"}, set())
         d = tmp / "ev-sums-link"; d.mkdir(); (d / "crt-sh.json").write_text("{}\n", encoding="utf-8")
         (out / "elsewhere.sums").write_text(f"{sha256_file(d / 'crt-sh.json')}  crt-sh.json\n", encoding="utf-8")
         if try_link(d / SUMS_NAME, out / "elsewhere.sums"):
-            report("SHA256SUMS is itself a symbolic link", check_sums(d), {"E08"}, set())
+            report("SHA256SUMS is itself a symbolic link", lambda: check_sums(d), {"E08"}, set())
         if hasattr(os, "mkfifo"):
             d = tmp / "ev-fifo"; d.mkdir(); (d / "crt-sh.json").write_text("{}\n", encoding="utf-8")
             os.mkfifo(d / "pipe")
             sums_for(d, "crt-sh.json")
-            report("a named pipe in the folder", check_sums(d), {"E08"}, set())
+            report("a named pipe in the folder", lambda: check_sums(d), {"E08"}, set())
         d = tmp / "ev-hidden-name"; d.mkdir(); hidden = "crt-sh" + chr(0x200B) + ".json"
         (d / hidden).write_text("{}\n", encoding="utf-8")
         sums_for(d, hidden)
-        report("a listed path holds a zero-width space", check_sums(d), {"E01"}, set())
+        report("a listed path holds a zero-width space", lambda: check_sums(d), {"E01"}, set())
         d = folder("dir-listed"); add_line(d, f"{h1}  doh")
-        report("a listed path is a folder", check_sums(d), {"E02"}, set())
+        report("a listed path is a folder", lambda: check_sums(d), {"E02"}, set())
 
         def argv_case(name, argv, want):
             nonlocal wrong, total
@@ -783,6 +798,12 @@ def self_test():
         def detail_case(name, got, cid, want_level, must_not_hold):
             nonlocal wrong, total
             total += 1
+            try:
+                got = got()
+            except Exception as e:  # a crash counts as wrong (H2)
+                wrong += 1
+                crashed(name, e)
+                return
             hits = [(level, detail) for level, c, detail in got if c == cid]
             ok = bool(hits) and all(level == want_level and must_not_hold not in detail for level, detail in hits)
             wrong += not ok
@@ -803,13 +824,46 @@ def self_test():
                         "- check: python3 -I -B scripts/x.py | result: fixture | time: 2026-12-06T03:00:00-06:00",
                         "- deviation: fixture | time: 2026-12-06T03:05:00-06:00")
         detail_case("a pack-layout log with no path: line is FAIL L01 and does not point to the flag",
-                    check_log(pack_only, now), "L01", "FAIL", "--allow-foreign-layout")
+                    lambda: check_log(pack_only, now), "L01", "FAIL", "--allow-foreign-layout")
         detail_case("a pack-layout log with no path: line stays FAIL L01 under --allow-foreign-layout",
-                    check_log(pack_only, now, allow_foreign_layout=True), "L01", "FAIL", "--allow-foreign-layout")
+                    lambda: check_log(pack_only, now, allow_foreign_layout=True), "L01", "FAIL", "--allow-foreign-layout")
         run_case("a pack-layout log with no path: line FAILs with --allow-foreign-layout", [], [pack_only], True, 1,
                  "", "not linted")
         report("a prose `Check:` line with no `| time:` field is not pack layout; the flag still gives WARN",
-               check_log(log("foreign-check.md", "Check: all done today."), now, allow_foreign_layout=True), set(), {"L01"})
+               lambda: check_log(log("foreign-check.md", "Check: all done today."), now, allow_foreign_layout=True), set(), {"L01"})
+
+        # H2: a crash inside a case, or in fixture setup, is reported as a wrong case, never a traceback.
+        def boom():
+            raise ValueError("injected fault")
+
+        def harness_case(name, call, want_wrong, want_line):
+            nonlocal wrong, total
+            saved, buf = (wrong, total), io.StringIO()
+            try:
+                with contextlib.redirect_stdout(buf):
+                    got = call()
+            except Exception as e:  # the harness itself crashed: that is the defect under test
+                got = f"crash: {e.__class__.__name__}: {e}"
+            delta = wrong - saved[0] if got is None else got
+            wrong, total = saved
+            total += 1
+            text = buf.getvalue()
+            ok = delta == want_wrong and want_line in text
+            wrong += not ok
+            print(f"{'PASS' if ok else 'FAIL'} self-test harness: {name}: expected {want_wrong} wrong and "
+                  f"{want_line!r}, got {delta!r} and {text.strip().splitlines()[-1:]!r}")
+
+        harness_case("an exception in a report() case is one FAIL line, not a traceback",
+                     lambda: report("fixture crash", boom, set(), set()), 1, "FAIL self-test fixture crash: crash ValueError")
+        harness_case("an exception in a detail_case() case is one FAIL line, not a traceback",
+                     lambda: detail_case("fixture crash", boom, "L01", "FAIL", ""), 1,
+                     "FAIL self-test fixture crash: crash ValueError")
+        harness_case("a fixture setup fault ends the run with a summary line and returns the wrong count",
+                     lambda: self_test(_setup_fault=True), 1, "self-test: 1 cases, 1 wrong")
+    except Exception as e:  # fixture setup failed outside any case (H2): one wrong case, then the summary
+        total += 1
+        wrong += 1
+        crashed("fixture setup (the cases after it did not run)", e)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     print(f"self-test: {total} cases, {wrong} wrong")

@@ -67,7 +67,7 @@ Do NOT load: raw run logs, evidence folders in bulk, client records you do not c
 2. Rate from evidence: give likelihood and impact separately, each with its claim ids.
 3. Do not use the terms "5-tier outcomes" or "TTCJ" as measures: neither is defined on disk.
 4. Carry OWASP, ASI and ATLAS mappings from the source artifacts. Do not add an id the source does not carry. A needed mapping with no source is the name plus `unverified - needs source`: `framework-mapping`.
-5. Write the edition on every OWASP LLM id. Never mix editions (R-2026-028).
+5. Write the edition on every OWASP LLM id. Never mix editions (R-2026-028): `report_draft_lint.py` L07 FAILs a bare id, and a draft whose ids use more than one edition, naming each edition and the line of its first use. It does not decide which edition is right.
 6. Residual risk says what remains after the recommended controls and what was not tested.
 
 ### Stage G5. Self-check

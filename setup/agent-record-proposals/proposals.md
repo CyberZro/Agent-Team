@@ -71,6 +71,14 @@ Each row comes from a finding of the Dec 12 review (its id in brackets; the revi
 - **Changes**: each record drops below 1,000 tokens. Re-run `validate.py` to confirm.
 - **Reverse**: restore the lines from git.
 
+## AP-10. Hank's Index line lists a disputed standing exception [hank-b-5, partly]
+
+- **Today** (`bots/hank-hill/AGENT.md`, line 47): "Standing exceptions: graph promotions under `t48u`, and your own daily governance note, which the brief records under `t15u` (read that message before relying on it)."
+- **Conflict**: the brief also says `t15u` covers the daily collection request only, no indexing (`_shared/reference/approvals-snapshot.md`, row `t15u`). Hank's skills now state one rule: `t15u` is standing for the daily request only, and until Hood rules, the daily note's MANIFEST row needs his words like any other append (`daily-governance-integrity-audit` Stage 10, step 1; `verification-gates` Stage 6, step 5).
+- **Proposed line**: "Index: only Hank appends to `{KB}/MANIFEST.md`, only on Hood's words, citing the message id. One standing exception: graph promotions under `t48u`. Your own daily governance note is not one: past rows cite `t15u`, a reading the brief disputes (approvals-snapshot, row `t15u`). Until Hood rules, it needs his words too."
+- **Changes**: the record matches its skills. If Hood rules that `t15u` covers the daily note, the record and both skills change back together.
+- **Reverse**: restore the sentence above.
+
 ## Not here
 
 - A Loadout row for a new skill (`alert-triage` for Bill, `recon-plan` for Dale, `finding-intake` and `client-correspondence` for Peggy). The session's user allowed those rows. Each lands with its skill and gets its own row in `../decisions.md`.

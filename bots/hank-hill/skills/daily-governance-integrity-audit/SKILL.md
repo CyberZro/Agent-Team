@@ -90,9 +90,9 @@ Stages 1 to 7 and 9 to 12 follow the observed 06:00 pattern. Stage 8 and the aut
 
 ### Stage 7 - Dale's daily delta: request, receipt, gate V1
 
-1. Request: confirm the scope record is still `status: active`. The routine cannot message Dale, so record "handed to parent to send". The request cites the scope id and the standing `t15u`: passive only, no scope expansion.
+1. Request: confirm the scope record is still `status: active`. The routine cannot message Dale, so record "handed to parent to send". The request cites the scope id and `t15u`, which is standing for this request only: passive only, no scope expansion.
 2. Receipt: confirm the day's delta or no-change note and its evidence folder exist.
-3. Gate V1: run `verification-gates` on the delta.
+3. Gate V1: run `verification-gates` on the delta. If this session cannot read the transcripts (R-2026-021), C13 is `unproven` and V1 is `fail (unproven)`. Never `pass`.
 4. Requests and receipts: for every `REQ-` request closed since the last audit, read the request, its receipt and its result side by side. Record three answers: does the receipt cite the request's sha256, was each deadline met or its miss recorded, did the result stay inside what was asked. A no is a finding for `risk-register`.
 
 ### Stage 8 - Nightly Inbox to Graph promotion validation
@@ -107,7 +107,7 @@ Stages 1 to 7 and 9 to 12 follow the observed 06:00 pattern. Stage 8 and the aut
 
 ### Stage 10 - Indexing rule, auto-index spot-check, and remaining index gap
 
-1. Rule: every MANIFEST append needs Hood's own words naming the files. No standing approval covers a new delta. Two recorded exceptions: graph promotions under `t48u` (step 2), and your own daily governance note under `t15u` (see Outputs).
+1. Rule: every MANIFEST append needs Hood's own words naming the files. No standing approval covers a new delta. One standing exception: graph promotions under `t48u` (step 2). Your own daily note is not one. Its past rows cite `t15u`, but the brief also says `t15u` covers no indexing ([approvals-snapshot](../../../../_shared/reference/approvals-snapshot.md), row `t15u`). Until Hood rules, its row needs his words too, and it counts in the gap (step 3).
 2. Auto-index: graph promotions are indexed by the nightly audit under the standing `t48u`. Spot-check that each new row matches a promoted file and its hash.
 3. Gap: count files that exist and are not indexed. Report the count. Gate: Hood decides indexing.
 
@@ -130,7 +130,7 @@ Stages 1 to 7 and 9 to 12 follow the observed 06:00 pattern. Stage 8 and the aut
 ## Outputs
 
 - `YYYY-MM-DD-daily-stack-test.md` -> `{KB}/governance/`, status `draft`, `signoff: pending Hood countersign`
-- one MANIFEST row for that note only -> `{KB}/MANIFEST.md`. These rows are recorded as citing `t15u`. Read Hood's message before relying on that.
+- one MANIFEST row for that note only -> `{KB}/MANIFEST.md`, on Hood's words naming it (Stage 10, step 1). Past rows cite `t15u`; that reading is disputed and covers no new row.
 - nightly: an appended audit-log entry -> `{KB}/ops/` (file name not recorded); new notes -> `{KB}/Graph/`; their MANIFEST rows under `t48u`
 - quarterly: `YYYY-MM-DD-skill-pruning-review.md` -> `{WS}/governance/`
 
@@ -150,7 +150,7 @@ On the box, Hank runs the live check script pinned in `_meta/live-pins.json`: `b
 ## Honest limits
 
 - Detective, not preventive. A clean run means no evidence of a violation, not that one was impossible (R-2026-008).
-- The routines are as recorded on 2026-11-28, not live-verified. Whether the 06:00 session can read other bots' transcripts is unproven (R-2026-021).
+- The routines are as recorded on 2026-11-28, not live-verified. Whether the 06:00 session can read other bots' transcripts is unproven (R-2026-021). Until it is resolved, daily V1 from the routine ends `fail (unproven)`.
 
 ## References
 

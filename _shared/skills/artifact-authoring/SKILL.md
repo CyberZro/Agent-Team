@@ -51,7 +51,7 @@ Every new document carries all twelve, in this order. Values and examples: [refe
 | `supersedes` | `null`, or the id of the artifact this replaces |
 | `signoff` | `pending Hank Hood` on new work |
 
-Every non-README artifact also carries `scope_ref` (check C7 in `roe-least-agency`). On engagement work it names the scope record (R4). Outside any engagement write `scope_ref: none - <why>`; the live `roe-check.sh` decides. A type template may add fields. Nothing removes one of the twelve.
+Every non-README artifact also carries `scope_ref` (check C7 in `roe-least-agency`). On engagement work it names the scope record (R4). Outside any engagement write `scope_ref: none - <why>`; the live `roe-check.sh` decides. The lint FAILs A11 when no filled `scope_ref` is found (missing, empty, `null`, `~` or a `<placeholder>`) and WARNs on a bare `none`. A type template may add fields. Nothing removes one of the twelve.
 
 ## Procedure
 
@@ -61,14 +61,20 @@ Every non-README artifact also carries `scope_ref` (check C7 in `roe-least-agenc
 2. Name the artifact type. Open [references/id-formats.md](references/id-formats.md) and take that type's format. No row for the type: stop condition 1.
 3. Read the format's status. DECIDED and OBSERVED formats are used as written. A PROPOSED format (`SOW-`, `CLIENT-`, `DOC-`, `PTC-`, `PS-`) is undecided: use it only as a proposal and say so in the body.
 4. Never mint an engagement number or a risk id. Hood issues `CZ-` numbers. Hank takes the next risk id from the register's `next_id`; everyone else proposes without one.
-5. Filename: `YYYY-MM-DD-slug.md`, the date being today in Central Time, lowercase words joined by hyphens. One exception: a record kept one per file in a library, an asset (`AST-`) or a purple case (`PTC-`), is named by its id, `AST-YYYY-MM-DD-slug.md`. The filename then equals the `id` field, or the lint FAILs it.
+5. Filename: `YYYY-MM-DD-slug.md`, the date being today in Central Time (from `date`; with no shell, from the task message, Stage 2, step 2), lowercase words joined by hyphens. One exception: a record kept one per file in a library, an asset (`AST-`) or a purple case (`PTC-`), is named by its id, `AST-YYYY-MM-DD-slug.md`. The filename then equals the `id` field, or the lint FAILs it.
 6. If a file with that name exists, do not overwrite it. Go to Stage 4.
 
 ### Stage 2 - front matter
 
-1. Copy the blank block from [references/front-matter-template.md](references/front-matter-template.md). Fill all twelve fields.
+1. Copy the blank block from [references/front-matter-template.md](references/front-matter-template.md). Fill all twelve fields, and `scope_ref`: the scope id, or `none - <why>`. Without a filled `scope_ref` a non-README file FAILs A11 (C7).
 2. `timestamp`: run `TZ=America/Chicago date +%Y-%m-%dT%H:%M:%S%:z` and paste the output. Do not type a time from memory and do not date ahead.
-3. `signoff: pending Hank Hood`. Hank's own artifacts add that Hood countersigns (R10). Never write that Hood approved. Once Hood has countersigned in chat, the only other allowed value is `countersigned by Hank Hood, t45u`: his message id in ASCII digits, nothing more. Only someone who read that message in chat writes it (R3). The lint WARNs on that value (A08). It FAILs any other value, including one with a t-form id somewhere inside it.
+   **No shell.** Cotton and Dale hold no `Bash` (PACK-48), so they cannot run `date`. Take one of two routes (PROPOSED, for Hood). Never type a time or a date from memory.
+   - a. The parent put the current America/Chicago time, taken from `date`, in the task message. Write that value as `timestamp`, and take the filename and id date from it. Add one body line: `timestamp source: parent task message, <message id, or the line quoted>`. It is the time the parent ran `date`, not the time you wrote.
+   - b. The message gives today's date but no time. Write `timestamp: "pending, no shell"`, exactly, and take the filename and id date from the message. In the handoff, name the path and say the timestamp is pending. Hank runs `date` at his gate and records the time with the file's hash in his gate note, which is then the timestamp of record ([integrity-records](../integrity-records/SKILL.md), Stage 1, step 4). He never edits your file. Until that note exists, nothing reads, cites or relies on the artifact.
+   - No date in the message either: stop condition 3.
+   On either route you do not run the lint. Hank runs it at his gate, before anything else reads the artifact. On route b every timestamp check the gate runs FAILs on `pending, no shell`: A05 in `artifact_lint`, and D09 in `delta_lint` for a delta. The file keeps those FAILs. That is intended: it shows the file holds no time of its own, and the gate note holds it. Any other FAIL fails the gate.
+   Hank's gate procedure does not yet carry route b. The matching step for [verification-gates](../../../bots/hank-hill/skills/verification-gates/SKILL.md) Stage 1, step 5 is PROPOSED to its owner: run `date`, record the time with the hash in the gate note, run `artifact_lint`, and read A05 or D09 on `pending, no shell` as settled by that note. Until it is adopted, a route-b artifact fails its gate.
+3. `signoff: pending Hank Hood`. Hank's own artifacts add that Hood countersigns (R10). Never write that Hood approved. Once Hood has countersigned in chat, the only other allowed value is `countersigned by Hank Hood, tNNu`, where `tNNu` stands for his real message id: ASCII digits, nothing more. Never copy an id from an example. Only someone who read that message in chat writes it (R3). The lint WARNs on that value (A08). It FAILs any other value, including one with a t-form id somewhere inside it.
 4. `evidence`: path plus sha256 for every item, computed now. How: `integrity-records`. An empty evidence field is a finding, not a default.
 5. No secrets anywhere in the file: a path and a redacted marker instead (R13, [roe-least-agency](../roe-least-agency/SKILL.md)).
 
@@ -93,8 +99,9 @@ Every non-README artifact also carries `scope_ref` (check C7 in `roe-least-agenc
 
 ### Stage 5 - lint, then log
 
-1. Run `python3 -I -B scripts/artifact_lint.py <artifact.md>`. It checks form only: readable text (strict UTF-8, no hidden characters), front matter, the twelve fields, filename, timestamp, signoff, id format, and lines that look like secrets.
-2. Fix every FAIL before you hash, log or cite the file. Record each WARN in the stage `check.md`; do not hide it.
+1. Run `python3 -I -B scripts/artifact_lint.py <artifact.md>`. It checks form only: readable text (strict UTF-8, no hidden characters), front matter, the twelve fields, filename, timestamp, signoff, id format, lines that look like secrets, and a filled `scope_ref` on every non-README file (A11).
+   No shell: you do not run it. Hank runs it at his gate (Stage 2, step 2).
+2. Fix every FAIL before you hash, log or cite the file. The one exception is the timestamp check on `timestamp: "pending, no shell"` (Stage 2, step 2, route b): A05 here, and D09 in a delta's `delta_lint`. Hank's gate note settles it, once his gate carries that step. Record each WARN in the stage `check.md`; do not hide it.
 3. Log the file: `integrity-records`. From that line on the artifact is write-once.
 
 ## Outputs
@@ -112,7 +119,7 @@ For a diagram file, also run `python3 -I -B scripts/artifact_lint.py --diagram <
 
 1. The artifact type has no row in the id table: do not invent a prefix. Ask Hank Hill, who owns `{KB}/standards/`, by handoff artifact.
 2. A file with your filename exists, or the file you need to change is cited by hash or indexed: do not edit. Supersede, or ask Hood through the parent.
-3. You cannot run `date`: stop. Do not guess the time.
+3. You cannot run `date`, and the task message gives neither the time (route a) nor today's date (route b in Stage 2, step 2): stop and ask the parent for the output of `TZ=America/Chicago date +%Y-%m-%dT%H:%M:%S%:z`. Do not guess the time or the date.
 4. You are about to write `DECIDED`, or a signoff other than pending, without having read Hood's message yourself: stop.
 5. A secret would land in the file: stop, record the path and a redacted marker, tell Hank.
 

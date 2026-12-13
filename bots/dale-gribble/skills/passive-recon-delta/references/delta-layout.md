@@ -80,7 +80,7 @@ Result: <zero hits | n hits, each quoted below in an UNTRUSTED block and reporte
 
 - Bill: <none | which items, and why they matter for detection>
 - Cotton: <none | which items, and the question they raise for a threat model>
-- Hank: gate V1 requested. Delta sha256 is in the action log.
+- Hank: gate V1 requested. Delta sha256 is in the action log. Hash and index: pending Hank and Hood.
 ```
 
 Rules:
@@ -122,7 +122,7 @@ It reads the file with the pack's shared strict reader (a copy of `_tools/packte
 | D04 | FAIL | New, Changed or Removed is missing. A heading inside an HTML comment or a code block does not count. WARN for a no-change report without them. |
 | D05 | FAIL | one of the three sections is empty: it holds no letter or digit a reader can see once HTML comments and hidden characters are taken out. A `none` written only inside an HTML comment leaves the section empty. |
 | D06 | FAIL | no Handoff section, or no visible line for Bill or for Cotton |
-| D07 | FAIL | `signoff` is missing, or is anything but `pending Hank Hood` / `pending Hood countersign`, including a value that merely contains a Hood id or the word "pending" somewhere. WARN only for the one signed shape, `countersigned by Hank Hood, t45u`: an id in a file is a claim a person checks in chat. This is the artifact_lint A08 rule exactly. |
+| D07 | FAIL | `signoff` is missing, or is anything but `pending Hank Hood` / `pending Hood countersign`, including a value that merely contains a Hood id or the word "pending" somewhere. WARN only for the one signed shape, `countersigned by Hank Hood, tNNu` (tNNu stands for his real message id): an id in a file is a claim a person checks in chat. This is the artifact_lint A08 rule exactly. |
 | D08 | FAIL | no sha256 is cited outside HTML comments |
 | D09 | FAIL | `timestamp` is not ISO 8601 with ASCII digits, does not parse, or is in the future. WARN when it has no offset. |
 | D10 | WARN | a `<placeholder>` is still in the file |

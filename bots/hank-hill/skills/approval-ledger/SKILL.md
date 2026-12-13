@@ -55,11 +55,14 @@ Do NOT load: other bots' transcripts in bulk. Reading one follows the read rule 
 
 ### Stage 3 - resolve a cited id
 
-1. Run `python3 -I -B scripts/approval_refs_check.py --ledger {KB}/governance/approval-ledger.md <artifact> [<artifact> ...]`. Give it action artifacts (logs, `check.md` files, verdicts, handoffs), not skills or templates, which cite ids as examples. A file with a hidden character, or with an id written in capitals or fullwidth characters, FAILs AR01. Ask the author for a clean copy that cites the id exactly as Hood wrote it.
-2. For each cited id, follow [references/resolving-and-flagging.md](references/resolving-and-flagging.md) and write one verdict word per citation.
-3. A row in state `seeded-unverified` resolves nothing yet. Read Hood's message first, or report the citation as unproven.
-4. A ledger may carry the optional vocabulary columns `scope`, `approver`, `outcome` and `superseded_by` ([references/ledger-format.md](references/ledger-format.md)). The script then also FAILs a non-Hood approver (AR08) and a session, always or model scope in any kind, scope or duration column (AR09; deny words are matched anywhere in the cell, so keep these cells to the kind vocabulary and put the action in `action`). A cited `escalate` row licenses nothing (AR07). A cited superseded row is AR04.
-5. The script's PASS means the id has a row and breaks none of those rules. It does not mean the approval covers the action. That judgment is yours, made against Hood's message, with the four provenance tests in [roe-least-agency](../../../../_shared/skills/roe-least-agency/SKILL.md), Stage 2.
+1. Run `python3 -I -B scripts/approval_refs_check.py --ledger {KB}/governance/approval-ledger.md [--mention-only <artifact>]... <artifact> [<artifact> ...]`. Give it action artifacts (logs, `check.md` files, verdicts, handoffs), not skills or templates, which cite ids as examples. A file with a hidden character, or with an id written in capitals or fullwidth characters, FAILs AR01. Ask the author for a clean copy that cites the id exactly as Hood wrote it.
+2. A dead id FAILs in any artifact: revoked or expired (AR04), superseded (AR04), outcome `escalate` (AR07) or state `seeded-unverified` (AR07). An undated artifact that cites a row whose expiry has already passed also FAILs AR04, so date the artifact in its filename or front matter. A `decision` or `reference` row is not dead: AR07 is a FAIL in an action log and a WARN elsewhere.
+3. Name a file with `--mention-only` only when it discusses an id without relying on it. Repeat the option once per file, and list the same file as an artifact too. That file's dead-id lines become WARNs to answer one by one. Never name an action log: it records actions taken, so it cannot only mention an id, and the script exits 2.
+4. Naming no artifact is a usage error (exit 2). Naming only the ledger itself as the artifact FAILs AR10. Rerun with the artifacts.
+5. For each cited id, follow [references/resolving-and-flagging.md](references/resolving-and-flagging.md) and write one verdict word per citation.
+6. A row in state `seeded-unverified` resolves nothing yet. Read Hood's message first, or report the citation as unproven.
+7. A ledger may carry the optional vocabulary columns `scope`, `approver`, `outcome` and `superseded_by` ([references/ledger-format.md](references/ledger-format.md)). The script then also FAILs a non-Hood approver (AR08) and a session, always or model scope in any kind, scope or duration column (AR09; deny words are matched anywhere in the cell, so keep these cells to the kind vocabulary and put the action in `action`). A cited `escalate` row licenses nothing (FAIL AR07). A cited superseded row is FAIL AR04. Both are WARNs only in a file named with `--mention-only`.
+8. The script's PASS means the id has a row and breaks none of those rules. It does not mean the approval covers the action. That judgment is yours, made against Hood's message, with the four provenance tests in [roe-least-agency](../../../../_shared/skills/roe-least-agency/SKILL.md), Stage 2.
 
 ### Stage 4 - flag a claim with no id
 
@@ -83,7 +86,7 @@ Do NOT load: other bots' transcripts in bulk. Reading one follows the read rule 
 
 ## Check
 
-Run `python3 -I -B scripts/approval_refs_check.py --ledger {KB}/governance/approval-ledger.md <the artifacts resolved this run>` and expect `0 FAIL` in the summary line. `0 FAIL` is not yet `pass`: answer every WARN line in `check.md` with the verdict word you reached for it (see [resolving-and-flagging](references/resolving-and-flagging.md)). Write `pass` only when every cited id reads `resolves-and-covers` or is only mentioned. Put the command, its summary line and those words in the `check.md` of the stage that asked, first line `pass` or `fail: <why>`. The script proves each cited id has a row. It cannot read chat.
+Run `python3 -I -B scripts/approval_refs_check.py --ledger {KB}/governance/approval-ledger.md [--mention-only <file that only discusses an id>]... <the artifacts resolved this run>` and expect `0 FAIL` in the summary line. If the summary line ends `M file(s) named --mention-only`, write in `check.md` which files you named and why each one only mentions the id. `0 FAIL` is not yet `pass`: answer every WARN line in `check.md` with the verdict word you reached for it (see [resolving-and-flagging](references/resolving-and-flagging.md)). Write `pass` only when every cited id reads `resolves-and-covers` or is only mentioned. Put the command, its summary line and those words in the `check.md` of the stage that asked, first line `pass` or `fail: <why>`. The script proves each cited id has a row. It cannot read chat.
 
 ## Stop conditions
 

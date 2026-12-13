@@ -43,7 +43,7 @@ What `scripts/artifact_lint.py` reads (A01, A04, A05) [PROPOSED]:
 | `title` | what the artifact is, in plain words | a quoted sentence | OBSERVED that it exists; wording is yours |
 | `version` | a version string | `0.1-draft`, `0.3-draft`, `0.11` | OBSERVED |
 | `status` | `draft` for new work | `draft`; `active` on a scope record in force; a detection stays `draft` until tested | OBSERVED values; the full set is not recorded in the brief |
-| `timestamp` | output of `TZ=America/Chicago date +%Y-%m-%dT%H:%M:%S%:z` | `2026-12-06T03:34:05-06:00` | format OBSERVED; command PROPOSED |
+| `timestamp` | output of `TZ=America/Chicago date +%Y-%m-%dT%H:%M:%S%:z`. No shell (Cotton, Dale): the parent's `date` value from the task message, or `"pending, no shell"`, which the lint FAILs (A05) and Hank's gate note settles ([SKILL.md](../SKILL.md), Stage 2, step 2) | `2026-12-06T03:34:05-06:00` | format OBSERVED; command and no-shell route PROPOSED |
 | `author_bot` | your name as the roster writes it | `Hank Hill` | OBSERVED |
 | `source` | what you read, and when | "Read from disk on 2026-12-06 (America/Chicago): ..." | OBSERVED |
 | `evidence` | each item by path plus sha256, or the id and sha256 of the artifact that holds it | "Hashes in section 1.3 and in STATUS.md; action log ..." | OBSERVED that it cites paths and hashes; the exact layout is not recorded in the brief |

@@ -48,7 +48,7 @@ Do NOT load: `MANIFEST.md`, another bot's log, or [references/record-formats.md]
 1. Run `sha256sum <path>` on the file as it is now, after your last write to it.
 2. Before you change an existing file, hash it first. That value is the prior hash.
 3. If you cannot read or hash a file, the result is "unproven". Never write it as a pass.
-4. **No shell.** Cotton and Dale hold no `Bash`, so they cannot run step 1. Such an agent writes new files only and never changes one (its prior hash is always `(new)`). In its log line it writes `new sha256: pending, no shell` and hands the path to Hank Hill. Hank hashes the file at his gate and records path and sha256 in his gate note, which is then the citation. Until then the file is uncited and nothing may rely on it. Kahn and Boomhauer write no files.
+4. **No shell.** Cotton and Dale hold no `Bash`, so they cannot run step 1. Such an agent writes new files only and never changes one (its prior hash is always `(new)`). In its log line it writes `new sha256: pending, no shell` and hands the path to Hank Hill. Hank hashes the file at his gate and records path and sha256 in his gate note, which is then the citation. For a file whose time is pending (Stage 4, step 2) he also runs `date` and records that time beside the hash; this step in [verification-gates](../../../bots/hank-hill/skills/verification-gates/SKILL.md) Stage 1, step 5 is PROPOSED, not yet in his procedure. Until then the file is uncited and nothing may rely on it. Kahn and Boomhauer write no files.
 
 ### Stage 1b - large output
 
@@ -73,12 +73,12 @@ Do NOT load: `MANIFEST.md`, another bot's log, or [references/record-formats.md]
 ### Stage 4 - action-log line
 
 1. Every file you create or change gets one line: **path, prior sha256, new sha256, Central Time, authorizing Hood message id**. A new file writes `(new)` as its prior hash. The id is required when the action was gated; a free write in your own lane writes `none`. Write exactly one t-form id and nothing else in the field; a parent reminder id (`ptNNu`) never counts alone (L08).
-2. Take the time from `date`. Never a future time.
+2. Take the time from `date`. Never a future time. **No shell** (Cotton, Dale): take the time the parent put in the task message from `date`, or write `time: pending, no shell`, the same route as [artifact-authoring](../artifact-authoring/SKILL.md) Stage 2, step 2. Never type a time from memory. Hank records the time with the hash in his gate note (Stage 1, step 4; the matching [verification-gates](../../../bots/hank-hill/skills/verification-gates/SKILL.md) Stage 1, step 5 change is PROPOSED). The lint FAILs such a line (L03 for `new`, L05 for a pending time); it is read at Hank's gate, not passed.
 3. The log is append-only. A wrong line is corrected by a new line that says so, never by rewriting. Never hide a line in an HTML comment (L11).
 4. Also log check results (the command and its last line), any transcript access (bot id, window, purpose) and any deviation from the skill you were running.
 5. Superseding: the new artifact's line also records the prior artifact's id and the prior hash you recomputed.
 6. Where the log lives, and the exact line: [references/record-formats.md](references/record-formats.md).
-7. Lint it: `python3 -I -B scripts/verify_evidence.py --log <action-log.md>`.
+7. Lint it: `python3 -I -B scripts/verify_evidence.py --log <action-log.md>`. A log with no `path:` line FAILs L01: an empty log, prose only, or only `check:`, `transcript:` and `deviation:` lines verifies nothing. For a log known to use another layout, see Check.
 
 ### Stage 5 - verify write-once (C12)
 
@@ -103,6 +103,8 @@ Do NOT load: `MANIFEST.md`, another bot's log, or [references/record-formats.md]
 ## Check
 
 Run `python3 -I -B scripts/verify_evidence.py <evidence-folder> --log <action-log.md>` and expect `0 FAIL` on the last line. Put the command and that line in the stage `check.md`.
+
+A log with no line in the proposed format FAILs L01. Only for a log known to use another layout (Hank's live log may be one: its layout is not recorded, [references/record-formats.md](references/record-formats.md), section 4), add `--allow-foreign-layout`. L01 becomes a WARN, that log is not linted, and the last line ends `0 FAIL (--allow-foreign-layout: N log(s) not linted)`. That line is not a clean pass: read the log by hand and say so in `check.md`, next to the WARN L01 line. The flag does not help a log in this pack's layout with no `path:` line: it stays FAIL L01, because no file change was recorded.
 
 ## Stop conditions
 

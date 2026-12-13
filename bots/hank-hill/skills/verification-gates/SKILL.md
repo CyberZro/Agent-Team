@@ -97,7 +97,7 @@ Do NOT load: the checklists for other gates, a bot's whole transcript, or the au
 2. Some findings are never a condition. The list is at the end of the checklist.
 3. C13 `unproven` is a `fail` with the reason "unproven". It is not a finding against the author. It says the proof is incomplete, and it clears when the missing part is supplied.
 4. Write the note from [references/verdict-template.md](references/verdict-template.md) into `{KB}/governance/`, `status: draft`, `signoff: pending Hood countersign`. Form: `artifact-authoring`.
-5. Daily V1 is the exception. Its verdict is a section of the day's `YYYY-MM-DD-daily-stack-test.md`. Write no second file for it.
+5. Daily V1 is the exception. Its verdict is a section of the day's `YYYY-MM-DD-daily-stack-test.md`. Write no second file for it. Until R-2026-021 is resolved, the routine may not be able to read other bots' transcripts. If it cannot, part (c) is missing, C13 is `unproven`, and daily V1 ends `fail (unproven)` (step 3). Write that, never `pass`. The consumer stays blocked until a session that can read the transcripts runs the gate again.
 6. Run `python3 -I -B scripts/verdict_lint.py <verdict.md>` on a standalone note. Fix every FAIL, then hash and log the note: `integrity-records`.
 7. Never edit a logged verdict. A re-run is a new note that names the old one in `supersedes`.
 
@@ -115,7 +115,7 @@ Do NOT load: the checklists for other gates, a bot's whole transcript, or the au
 2. No standing approval covers indexing a collector's artifact. `t34s1` and `t45u` are spent.
 3. Tell the author and the consumer the verdict, by id and sha256: `delegation-and-relay`. A run that cannot message records "handed to parent to send".
 4. A `fail`, and each condition on a `pass-with-conditions`, becomes a risk proposal: `risk-register`.
-5. Hank cannot approve his own verdict. It stays `draft` until Hood countersigns. Indexing the note needs Hood's words. The daily note is the one recorded case of a row citing the standing `t15u`.
+5. Hank cannot approve his own verdict. It stays `draft` until Hood countersigns. Indexing the note needs Hood's words. The daily note is no exception: its past rows cite `t15u`, a reading the brief itself disputes ([approvals-snapshot](../../../../_shared/reference/approvals-snapshot.md), row `t15u`). Until Hood rules, it needs his words too.
 6. A V1, V2 or V3 `pass` unblocks the consumer at once, without waiting for the countersign. V-final and V-SOW always wait for Hood.
 
 ## Outputs
@@ -145,7 +145,7 @@ Run `python3 -I -B scripts/verdict_lint.py <verdict.md>` and expect `0 FAIL` on 
 - Detective, not preventive (R-2026-008). A pass means no evidence of a violation was found in what was read.
 - Only V1 has run. V2, V3 and V-final are untested procedure. V-SOW is a proposal.
 - Whether a V1, V2 or V3 consumer must wait for Hood's countersign is not recorded in the brief. Stage 6, step 6 is this pack's reading.
-- Whether a scheduled session can read other bots' transcripts is unproven (R-2026-021). Without part (c) the proof is `unproven`.
+- Whether a scheduled session can read other bots' transcripts is unproven (R-2026-021). Without part (c) the proof is `unproven`, so until R-2026-021 is resolved a daily V1 from the routine ends `fail (unproven)`.
 - The lint proves the note is consistent, not that the gate was run well.
 
 ## References

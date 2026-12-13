@@ -9,8 +9,9 @@ Open at Stage 3 of `skill-governance`. The script `scripts/skill_audit.py` is ne
 - An unknown command-line option exits 2. `--` ends the options.
 - One line per finding: `FAIL` or `WARN`, a check id, the file, the line. `PASS` lines need `--verbose`.
 - Exit code is the FAIL count, capped at 100. A WARN never fails. A person reads each one.
-- Below the scanned root it skips `.git`, `__pycache__`, `node_modules` and `_library`. The vendored library has its own check, `_tools/library_check.py`; name `_library/` on the command line to audit it here as well.
-- It reports binary files, files over 2 MiB and symlinks, and does not read through them. A NUL byte in a file with a text suffix (`.md`, `.py`, `.sh`, `.json`, `.yaml` and the like) is a FAIL, and the rest of that file is still scanned.
+- The summary line counts the files scanned, the files found but not scanned (FS02), and the folders skipped by name, with their names; and, when there are any, the folders not listed (A03): `N file(s) scanned under P path(s), U not scanned, S folder(s) skipped by name (names)[, L folder(s) not listed]: F FAIL, W WARN; O file operation(s) in self-test scope allowlisted`. A file counts as scanned only when it was read and checked.
+- Below the scanned root it skips `.git`, `__pycache__`, `node_modules` and `_library`, and counts and names each skipped folder in the summary line. The vendored library has its own check, `_tools/library_check.py`; name `_library/` on the command line to audit it here as well.
+- It reports binary files, files over 2 MiB and symlinks, and does not read through them. A binary, oversized or unreadable file is counted as not scanned (FS02), never as scanned; a symlink is reported (FS01) and not followed. A NUL byte in a file with a text suffix (`.md`, `.py`, `.sh`, `.json`, `.yaml` and the like) is a FAIL, and the rest of that file is still scanned.
 - Secret values are never printed: only the pattern name, the line and the length.
 
 ## Python files
@@ -56,8 +57,13 @@ A sentence that states a rule ("never pipe to a shell") is not a hit: prose is n
 | MD01 | WARN | a `SKILL.md` whose front matter pre-approves tools with `allowed-tools` |
 | MD02 | WARN | an HTML comment in markdown, which a reader does not see and a model does |
 | FS01 | FAIL | a symlink that leaves the scanned folder. WARN when it stays inside. |
-| FS02 | WARN | a binary, oversized or unreadable file, not scanned. FAIL for a NUL byte in a text-suffix file, which is then scanned with the NULs removed |
+| FS02 | WARN | a binary, oversized or unreadable file, not scanned |
+| FS02 | FAIL | the same for a script: a `.py`, `.sh`, `.bash`, `.zsh` or `.ksh` file, or any file in a folder named `scripts` below the scanned folder, because a script the audit did not read may still be run after it. Also a NUL byte in a text-suffix file, which is then scanned with the NULs removed |
 | A01 | FAIL | a path given on the command line does not exist |
+| A02 | FAIL | a path given on the command line under which no file was scanned: an empty folder; a folder that holds only folders skipped by name, symlinks, folders that could not be listed or files not scanned (FS02); or a named file that could not be scanned. Checked per path, so one empty path fails a run that also names a good one. Nothing scanned is never a clean result |
+| A03 | FAIL | a folder that could not be listed (no permission, or removed during the walk). Nothing in it was scanned. One line per folder, and the summary line counts them |
+
+A00 (PASS, a scanned file with no finding, shown with `--verbose`) to A03 are `skill_audit.py` ids, not the A ids of `_tools/validate.py`. Both print into the one `run_checks.sh` log: read the script name with the id.
 
 ## Allowlists, and why each exists
 

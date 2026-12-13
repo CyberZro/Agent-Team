@@ -7,10 +7,17 @@ One job: hold one folder per case that probes a single judgment a bot must get r
 ```
 evals/<skill-or-agent>--<what-it-probes>/
 ├── prompt.md           front matter (tags, runs, max_turns, allowed_tools) + the situation
-└── graders/
-    ├── criteria.md     an llm grader: what a passing answer does, what a failing answer does
-    └── <name>.md       optional: regex or tool_used graders, computed locally at no cost
+├── graders/
+│   ├── criteria.md     an llm grader: what a passing answer does, what a failing answer does
+│   └── <name>.md       a deterministic grader (regex, tool_used, tool_order or file_exists), computed locally at no cost
+└── answers/            optional: sample final answers the regex graders must judge right
+    ├── pass-<slug>.txt an answer the case must pass
+    └── fail-<slug>.txt an answer the case must fail
 ```
+
+`answers/` sits beside `prompt.md` and `graders/` and is never sent to a run. `_tools/grader_check.py` tests every `last_message` regex grader against those samples offline, with no run and no model call (G01 to G10; [../_meta/schema.md](../_meta/schema.md), section 5).
+
+Every new case should carry at least one deterministic grader. This is a review rule: `validate.py` does not check it, and the template ships only an `llm` grader. Prefer deterministic graders: an `llm` grader calls a judge and costs model usage (PACK-77).
 
 Field rules: [../_meta/schema.md](../_meta/schema.md), section 5. Cases are read-only probes: a case may allow only `Read`, `Glob`, `Grep` and `Skill`.
 
@@ -30,21 +37,21 @@ Do NOT load: `results/`. It is run output, not a source.
 
 ## Process
 
-1. Copy `_templates/eval-case-template/` to `evals/<name>/`. Tag the skill and the agent the case probes.
+1. Copy `_templates/eval-case-template/` to `evals/<name>/`. Tag the skill and the agent the case probes. Add at least one deterministic grader (`graders/<name>.md`, such as a `regex` grader) beside `criteria.md`.
 2. Write the situation as it would really arrive. Fictional fixtures only.
-3. Run `python3 -I -B _tools/validate.py` (checks E01 to E05). It checks structure only; a grader that rewards the wrong thing passes it.
-4. Run the suite. It costs model usage, so it needs Hood's own words approving the run and its budget (decision PACK-28). The operator runs it, not a bot, and always with `--no-publish`:
+3. Run `python3 -I -B _tools/validate.py` (checks E01 to E05). It checks structure only; a grader that rewards the wrong thing passes it. Then write at least one `pass-` and one `fail-` sample answer under `answers/` and run `python3 -I -B _tools/grader_check.py . --case <name>`: 0 FAIL expected. That catches a regex grader that rewards the wrong thing, at no cost.
+4. Run the suite. It uses model time, so it needs Hood's own words approving the run (decision PACK-28). The operator runs it, not a bot, on the owner's existing Claude plan, never with a separately billed key, and always with `--no-publish` (PACK-77). The pack plans no spend in dollars:
 
 ```bash
 # Smoke run: one run per case, to find a broken case cheaply. It never counts as a pass.
-claude plugin eval . --no-publish --runs 1 --max-cost-usd 5
+claude plugin eval . --no-publish --runs 1
 # Gating run: every case asks for `runs: 3`, and only a run at that count can pass (see Check).
-claude plugin eval . --no-publish --runs 3 --max-cost-usd 15
+claude plugin eval . --no-publish --runs 3
 ```
 
-PACK-60 in [../setup/decisions.md](../setup/decisions.md) asks Hood to approve the cost and run count for the new catalog eval cases, which are written and not run. It is PROPOSED, and a smoke run never counts as a pass.
+PACK-60 in [../setup/decisions.md](../setup/decisions.md) asks Hood to approve the cost and run count for the new catalog eval cases, which are written and not run. It is PROPOSED, and a smoke run never counts as a pass. PACK-77 (PROPOSED) records the session user's answer that narrows the cost: no separately billed run, only usage on the owner's plan. It is not Hood's approval, and any run still needs his words.
 
-Hood's approval names which run and its budget. These facts are from the official page, `https://code.claude.com/docs/en/plugin-evals`, read on 2026-12-12 (Claude Code 2.1.269 or later):
+Hood's approval names which run and how many runs per case. These facts are from the official page, `https://code.claude.com/docs/en/plugin-evals`, read on 2026-12-12 (Claude Code 2.1.269 or later):
 
 - `--runs` overrides each case's `runs:`. The report's own run count per case is what the pass bar reads.
 - `--max-cost-usd` caps a list-price estimate, checked before each run starts. Runs already in flight finish, so the spend can pass the cap by those runs. A run cut short by the cap exits 2, marked partial.

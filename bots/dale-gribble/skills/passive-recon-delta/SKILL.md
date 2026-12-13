@@ -17,7 +17,7 @@ One job: under a signed scope, collect passive records for the named hosts, diff
 
 > Provenance: re-derived from the 2026-12-06 snapshot; the live body was not read. Where this file and the live file differ, the live file wins. Reviewer notes: _meta/skill-provenance.md (not needed at run time).
 
-**Hard summary:** passive only, named hosts only, three sources only. Nothing here contacts the target. Dale never writes `MANIFEST.md`.
+**Hard summary:** passive only, named hosts only, three sources only. No request goes to the target's own hosts. crt.sh and RDAP are third parties. A DNS-over-HTTPS lookup is not fully passive: on a cache miss the public resolver asks the target's authoritative DNS servers. Dale never writes `MANIFEST.md`.
 
 ## When to use
 
@@ -45,7 +45,7 @@ Do NOT load: target pages, search results, Shodan, Censys, VirusTotal, or any so
 2. Scope: read the scope record. It must be active, signed by Hood, and name the hosts. Missing, inactive or unclear: record the block and ask Hood through the parent (rule R4 in [roe-least-agency](../../../../_shared/skills/roe-least-agency/SKILL.md)).
 3. Request: the run was asked for by an agent message that cites the scope id and `t15u`. `t15u` is standing for the daily request only. It adds no host, no source and no indexing. The request says: do not expand scope.
 4. Hosts: copy the host list from the scope record, exactly. Add none (rule R5).
-5. Sources: crt.sh JSON, DNS-over-HTTPS, public WHOIS/RDAP. Nothing else. A [tool catalog](../../../../_shared/reference/tool-catalog/CONTEXT.md) entry is never a source: adding one is a proposal to Hood through Hank's admission, and the hold on HTTP and DNS lookups stands.
+5. Sources: crt.sh JSON, DNS-over-HTTPS, public WHOIS/RDAP. Nothing else. DNS-over-HTTPS can reach the target's authoritative DNS through the resolver, so the scope record must allow it; if it does not say, record the block and ask Hood. No passive DNS source (historical resolution data) is named, so first-seen and last-seen dates are a gap; a passive DNS source is a candidate for Hood's scope decision, not a choice Dale makes. A [tool catalog](../../../../_shared/reference/tool-catalog/CONTEXT.md) entry is never a source: adding one is a proposal to Hood through Hank's admission, and the hold on HTTP and DNS lookups stands.
 6. Inputs: the prior delta must match its cited sha256, and the baseline is hashed: [integrity-records](../../../../_shared/skills/integrity-records/SKILL.md). Dale holds no shell, so ask Hank through the parent to hash both, and wait for his note. A mismatch is an incident. Stop.
 
 ### Stage 2 - Passive collection - ON HOLD
@@ -83,9 +83,9 @@ Stage 6 follows Stage 2, so it does not run while the hold stands. Steps 1, 4, 5
 
 1. Write `SHA256SUMS` over the evidence folder.
 2. Write the delta as a new file, `{KB}/recon/YYYY-MM-DD-<slug>-delta.md`, id `REC-YYYY-MM-DD-<slug>-delta`, from [references/delta-layout.md](references/delta-layout.md). Front matter and file name rules: [artifact-authoring](../../../../_shared/skills/artifact-authoring/SKILL.md).
-3. It carries `scope_ref`, the framework mapping, and a `signoff` line that says hash and index are pending Hank and Hood. Ids come from the layout file; add none from memory: [framework-mapping](../../../../_shared/skills/framework-mapping/SKILL.md).
-4. Take `timestamp` from `date` at write time, America/Chicago. Never a future time (R-2026-022).
-5. Lint the layout: `python3 -I -B scripts/delta_lint.py <delta.md>`, 0 FAIL expected. Pack lint, layout only; the live script in Check stays authoritative.
+3. It carries `scope_ref`, the framework mapping, and `signoff: pending Hank Hood`, exactly. Gate V1, hash and index state go in the Handoff section, not in `signoff` (lint D07; [references/delta-layout.md](references/delta-layout.md)). Ids come from the layout file; add none from memory: [framework-mapping](../../../../_shared/skills/framework-mapping/SKILL.md).
+4. Take `timestamp` from `date` at write time, America/Chicago. Never a future time (R-2026-022). With no shell, the routes in [artifact-authoring](../../../../_shared/skills/artifact-authoring/SKILL.md) Stage 2, step 2 are PROPOSED, for Hood. Until Hood adopts one, this step waits.
+5. Lint the layout: `python3 -I -B scripts/delta_lint.py <delta.md>`, 0 FAIL expected. Pack lint, layout only; the live script in Check stays authoritative. With no shell, Hank runs it at gate V1. On route b of that step it FAILs D09 on `pending, no shell`, which Hank's gate note settles once his gate carries that step (PROPOSED).
 6. Write the stage `check.md` in your lane with the two `Nothing` lines: [stage-check-template](../../../../_shared/skills/engagement-pipeline/references/stage-check-template.md).
 7. Log every file written with its prior and new sha256.
 8. Do not touch `MANIFEST.md`.
@@ -131,6 +131,7 @@ Also check by hand: `sha256sum -c SHA256SUMS` passes; the delta has a `scope_ref
 
 - The hashes prove the evidence has not changed since it was hashed. They do not prove how it was collected: the collection scripts are not hashed with it, and the host-list proof is weak (R-2026-022).
 - `delta_lint.py` reads layout only. A delta can pass it and still be wrong.
+- No passive DNS source is named, so the delta has no historical resolution and no first-seen or last-seen dates. DNS-over-HTTPS answers are live resolution, not passive DNS.
 - All bots share one OS user with passwordless sudo, so the lane and the read-only baseline are policy plus detection (R-2026-008).
 
 ## References

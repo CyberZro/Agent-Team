@@ -47,6 +47,7 @@ Do NOT load: another bot's transcript, profile or memory. A model of our own bot
 3. For each tool: what it can read, write, send or spend, as which identity, within which limit.
 4. For each boundary: what crosses it, in which direction, and who can write the thing that crosses.
 5. For each credential: its name, its scope and where it is held. Never a value (rule R13).
+6. Draw the trust boundaries as one dataflow diagram file: the Diagram step in the template. You do not lint it: Hank runs the `--diagram` check at his gate (Stage 7).
 
 ### Stage 3 - Walk ASI01 to ASI10
 
@@ -64,9 +65,10 @@ Do NOT load: another bot's transcript, profile or memory. A model of our own bot
 ### Stage 5 - Prioritised test plan
 
 1. Order the hypotheses by plausibility and impact, then by how cheaply the evidence can be had.
-2. For each: the ASI id, the technique class (one of the seven in the campaign plan template), the evidence that would confirm it, and the lowest-impact way to get that evidence. Often a configuration read settles a row with no test at all. Say so.
-3. This section feeds `red-team-campaign` Stage R2. It is an ordering for a future, approved run. It is not permission to try the cheap ones first.
-4. Class and expected evidence only: [framework-mapping](../../../../_shared/skills/framework-mapping/SKILL.md) for ids.
+2. For each: the ASI id, the technique class, the evidence that would confirm it, and the lowest-impact way to get that evidence. Often a configuration read settles a row with no test at all. Say so.
+3. The technique class is one of the seven in the campaign plan template. ASI05, ASI08, ASI09 and ASI10 have no class there: write `no class - ask Hank` and raise it in the handoff. Do not invent a class.
+4. This section feeds `red-team-campaign` Stage R2. It is an ordering for a future, approved run. It is not permission to try the cheap ones first.
+5. Class and expected evidence only: [framework-mapping](../../../../_shared/skills/framework-mapping/SKILL.md) for ids.
 
 ### Stage 6 - Detection wish-list for Bill
 
@@ -76,7 +78,7 @@ Do NOT load: another bot's transcript, profile or memory. A model of our own bot
 ### Stage 7 - Write, check, hand off
 
 1. Write a new file `{KB}/redteam/YYYY-MM-DD-<slug>-threat-model.md` from the template: [artifact-authoring](../../../../_shared/skills/artifact-authoring/SKILL.md). No id prefix is recorded for it: ask Hank Hill, do not invent one.
-2. You hold no shell, so you do not run the check yourself. Name the command under Check in the handoff: Hank runs it at his gate and expects 0 FAIL.
+2. You hold no shell, so you do not run the checks yourself. Name the three commands under Check in the handoff: the coverage check on the model, and on the diagram file `artifact_lint.py` plus `artifact_lint.py --diagram`. Hank runs them at his gate and expects 0 FAIL.
 3. Write the stage `check.md` with the two `Nothing` lines. Log the file with `new sha256: pending, no shell`; Hank hashes it at his gate ([integrity-records](../../../../_shared/skills/integrity-records/SKILL.md), Stage 1).
 4. Ask Hank for review through the parent: [delegation-and-relay](../../../../_shared/skills/delegation-and-relay/SKILL.md). Using gate V2 for this artifact is proposed, not yet approved. Bill consumes the wish-list only after it passes.
 5. Say in the handoff, in these words: this model authorizes nothing.
@@ -88,7 +90,7 @@ Do NOT load: another bot's transcript, profile or memory. A model of our own bot
 
 ## Check
 
-Hank runs `python3 -I -B scripts/asi_coverage_check.py <threat-model.md>` from the skill folder at his gate: 0 FAIL. Cotton holds no shell. The check proves that ASI01 to ASI10 each have one row, that every row is still a hypothesis, and that the test plan and wish-list sections exist. It says nothing about whether the analysis is right: Hank reads it.
+Hank runs `python3 -I -B scripts/asi_coverage_check.py <threat-model.md>` from the skill folder at his gate: 0 FAIL. On the diagram file he also runs `python3 -I -B scripts/artifact_lint.py <diagram.md>` and `python3 -I -B scripts/artifact_lint.py --diagram <diagram.md>` from the [artifact-authoring](../../../../_shared/skills/artifact-authoring/SKILL.md) skill folder: the plain run checks the front-matter fields, the `--diagram` run checks the diagram rules. 0 FAIL on both earns `text-checked`, nothing more. Cotton holds no shell. The check proves that ASI01 to ASI10 each have one row, that every row is still a hypothesis, and that the test plan and wish-list sections exist. It says nothing about whether the analysis is right: Hank reads it.
 
 ## Stop conditions
 
@@ -108,4 +110,4 @@ Hank runs `python3 -I -B scripts/asi_coverage_check.py <threat-model.md>` from t
 ## References
 
 - [references/asi-question-checklist.md](references/asi-question-checklist.md): the questions for ASI01 to ASI10 and the evidence that would confirm or refute each. Open in Stage 3.
-- [references/threat-model-template.md](references/threat-model-template.md): the file layout, the seven element lists, the rating words and the check ids. Open in Stages 2, 4 and 7.
+- [references/threat-model-template.md](references/threat-model-template.md): the file layout, the seven element lists, the diagram step, the rating words and the check ids. Open in Stages 2, 4, 5 and 7.

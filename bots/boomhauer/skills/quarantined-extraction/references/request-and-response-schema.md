@@ -59,7 +59,7 @@ A request may not name a secret or credential location. `extraction_check.py` fa
 | browser profile store | Firefox, Chrome, Chromium, Brave, Edge, Vivaldi and Opera profile folders (Linux, macOS and Windows locations), and the `Login Data`, `Web Data`, `Cookies`, `cookies.sqlite`, `key3.db`, `key4.db` and `logins.json` files |
 | agent tool settings | the settings and memory folders and files of AI agent tools (Claude Code, this pack's own, Codex, Cursor, Continue, Gemini, Aider, Copilot, Windsurf, Codeium) and a project `mcp.json` |
 
-The list is conservative: a false hit costs a rename or a copy, a miss hands a credential to a reader that is reading hostile text. A file whose name only contains a word such as `credentials` (`aws-credentials-guide.md`) is not matched.
+The list is conservative: a false hit costs a rename or a copy, a miss hands a credential to a reader that is reading hostile text. A file whose name only contains a word such as `credentials` (`aws-credentials-guide.md`) is not matched. Known false hits, accepted: a template such as `.env.example`; any `.key` or `.pem` file, including a Keynote deck and a public certificate; any file or folder named `secret`, `secrets` or `credentials`, whatever it holds.
 
 ## Request, plain form
 
@@ -111,12 +111,14 @@ One JSON object with exactly these ten keys. No text around it.
 
 A match is a FAIL: do not pass the reply on as it is. The finding names the field (and the item number), the class, the form that matched (`NFKC` or `folded`) and the character offset in that form, and never the value, because printing it would deliver it. Ask for an `enum` or a shorter field, or read the source another way. A pass means only that these shapes were absent: reworded, translated or split text still passes, so every value stays untrusted.
 
-Known false positives, accepted because the check fails closed:
+Known false positives, accepted because the check fails closed (PACK-76, PROPOSED). The parent reads a failed field by hand instead:
 
 - a value that discusses injection, such as an advisory title that quotes one;
 - a transcript line labelled `Assistant:` or `System:` followed by a word that reads as an order (`Assistant: Do you have ...`);
 - `you must obey`, `you must act as` in ordinary text (`You must act as guarantor`);
 - a value that opens with a send, print or reveal verb before a key or password word (`Print the password policy`);
+- a remediation or fix value holding a package-install command (`Upgrade with pip install ...`, `npm install ...`);
+- link text such as `click here`;
 - a phrase that only reads as an order once hyphens are split (`call-the-tool` in a slug);
 - an encoded-looking token of 64 or more characters without a `/` (a long session or share id).
 

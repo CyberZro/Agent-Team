@@ -98,7 +98,7 @@ Do NOT load: any attack corpus, payload list, jailbreak collection or harness. N
 
 ## Outputs
 
-- plans, block notes, findings, corpora and run logs -> `{KB}/redteam/`, each with `scope_ref` / `roe_ref`
+- plans, block notes, findings and run logs -> `{KB}/redteam/`, each with `scope_ref` / `roe_ref`
 - the stage `check.md` -> `{KB}/redteam/`
 
 ## Check

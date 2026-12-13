@@ -32,8 +32,8 @@ Checks (FAIL unless marked WARN):
       can see is empty: text inside an HTML comment and hidden characters do not count
   D06 a Handoff section has a visible line for Bill and a line for Cotton
   D07 signoff, exactly the artifact_lint A08 rule: `pending Hank Hood` (or `pending Hood
-      countersign`) PASS; `countersigned by Hank Hood, t45u` (also `signed by` / `approved by`
-      Hood) WARN, because an id in a file is a claim a person checks in chat; anything else FAIL,
+      countersign`) PASS; `countersigned by Hank Hood, tNNu` (tNNu stands for his real message id;
+      also `signed by` / `approved by` Hood) WARN, because an id in a file is a claim a person checks in chat; anything else FAIL,
       including a value that merely contains a t-form id or the word "pending" somewhere
   D08 at least one sha256 (64 hex) is cited outside HTML comments
   D09 timestamp is ASCII ISO 8601, parses, has a whole-minute offset of at most 14:00 (as artifact_lint
@@ -338,7 +338,7 @@ def check_signoff(value):
     cited = PT_HOOD_ID.search(s)
     return "FAIL", ("a new delta carries exactly `signoff: pending Hank Hood` (or `pending Hood countersign`), the "
                     "artifact_lint A08 rule. The only other value accepted, and only as a WARN, is "
-                    "`countersigned by Hank Hood, t45u`"
+                    "`countersigned by Hank Hood, tNNu` (tNNu stands for his real message id)"
                     + (f"; {cited.group(0)} written in other words does not count" if cited else "")
                     + ". Record Hank's gate V1 in the Handoff section, not in signoff.")
 
@@ -617,6 +617,10 @@ def self_test():
         ("a soft hyphen and a word joiner are not visible text", has_visible(chr(0xAD) + chr(0x2060)), False),
         ("`none` is visible text", has_visible(" none "), True),
         ("a lone dash is not visible text", has_visible("-"), False),
+        # The D07 FAIL message shows the signed shape with a placeholder id, never a real Hood id.
+        ("the D07 FAIL message names tNNu and no real id",
+         ("tNNu" in check_signoff("approved by Hank Hill")[1]
+          and not PT_HOOD_ID.search(check_signoff("approved by Hank Hill")[1])), True),
     ]
     wrong = 0
     try:

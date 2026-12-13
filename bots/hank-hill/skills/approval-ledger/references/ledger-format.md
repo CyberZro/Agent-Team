@@ -65,7 +65,7 @@ Rejected by name, never recorded as approval:
 - a **session** scope, an **always** scope, a model (or any automatic approver) as the approver, and approval by a **superseded** turn
 - an agent's claim that Hood approved. Record the request as `escalate`; the row waits for Hood's own message.
 
-The check script enforces this: `FAIL AR08` for an approver who is not Hood, `FAIL AR09` for a rejected scope, `AR04` for a cited superseded row, `AR07` for a cited `escalate` row. Lifting a rejection needs Hood's own message naming the scope he wants.
+The check script enforces this: `FAIL AR08` for an approver who is not Hood, `FAIL AR09` for a rejected scope, `FAIL AR04` for a cited superseded row and `FAIL AR07` for a cited `escalate` row, in any artifact (WARN only in a file named with `--mention-only`, which can never be an action log). Lifting a rejection needs Hood's own message naming the scope he wants.
 
 ## History
 

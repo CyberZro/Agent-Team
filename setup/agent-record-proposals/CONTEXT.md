@@ -4,7 +4,7 @@ One job: hold changes to `bots/<name>/AGENT.md` that the Dec 12 review found and
 
 | File | Holds |
 |---|---|
-| [proposals.md](proposals.md) | AP-01 to AP-09: the finding, the text today, the text proposed, what it changes, and how to reverse it |
+| [proposals.md](proposals.md) | AP-01 to AP-10: the finding, the text today, the text proposed, what it changes, and how to reverse it |
 
 What the session's user allowed without Hood (recorded in [../decisions.md](../decisions.md), "Review-and-build session"): a Loadout row for a new skill, and a sentence that the new skill makes false. Everything else that touches an agent record is here.
 

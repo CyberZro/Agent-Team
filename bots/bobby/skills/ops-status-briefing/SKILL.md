@@ -56,10 +56,11 @@ Do NOT load: any bot's transcript, memory, profile or routine definition. Eviden
 ### Stage 3 - roll call
 
 1. One row for each of the six roster bots: Hank Hill, Dale Gribble, Cotton Hill, Bill Dauterive, Peggy Hill, Bobby.
-2. For each, count the artifacts in the window found in its lane or carrying its `author_bot`, and name the newest by path.
-3. No artifact is written `none on disk in the window`. It is a fact, not a fault: a bot may be blocked by a hold or may not have been asked.
-4. Never message a bot to ask whether it ran. Never read a transcript to find out. Disk only.
-5. Proposed agents have no lane and are not listed.
+2. For each, count the artifacts in the window whose `author_bot` names it, and name the newest by path. Count by `author_bot` first: a file in one bot's lane written by another counts for its author (Hank's audit lines in `{KB}/ops/` count for Hank, not Bobby).
+3. A file with no `author_bot` counts for the bot whose lane holds it. Mark that count `(by lane)`, for example `2 (1 by lane)`. Count each file once.
+4. No artifact is written `none on disk in the window`. It is a fact, not a fault: a bot may be blocked by a hold or may not have been asked.
+5. Never message a bot to ask whether it ran. Never read a transcript to find out. Disk only.
+6. Proposed agents have no lane and are not listed.
 
 ### Stage 4 - write the briefing
 

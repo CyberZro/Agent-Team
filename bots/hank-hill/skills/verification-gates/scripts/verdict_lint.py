@@ -63,7 +63,7 @@ Checks:
       a table or a fenced block FAILs. With fail it lists at least one finding (any list marker).
   G13 decides_next names Hood as a word
   G14 signoff. `pending Hood countersign` or `pending Hank Hood`: PASS. The one signed shape,
-      `countersigned by Hank Hood, t45u` (also `signed` or `approved by Hood`, the comma
+      `countersigned by Hank Hood, tNNu`, tNNu his real id (also `signed` or `approved by Hood`, the comma
       optional, an ASCII t-form id and nothing else): WARN, because an id in a file is a claim
       that a person reads in chat. Any other value FAILs, also one that holds a t-form id
       somewhere in other words. A parent reminder id (pt12u) never counts.

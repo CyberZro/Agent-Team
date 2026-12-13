@@ -62,11 +62,11 @@ Brief records: the morning run checks that Bill and Peggy can read recon artifac
 
 ## Stage 7 - Dale's daily delta: request, receipt, gate V1 [OBSERVED; verification timing is a gap]
 
-Brief records: the routine checks the scope record is still `status: active`. It cannot message other bots, so the note's "Dale delta status" section records "handed to parent to send". The parent then sends Dale the request, citing the scope id and `t15u`, passive only, no scope expansion. `t15u` covers this recurring request only. Ran daily 2026-11-29 to 2026-12-05. The brief names a verification-timing gap and does not describe it.
+Brief records: the routine checks the scope record is still `status: active`. It cannot message other bots, so the note's "Dale delta status" section records "handed to parent to send". The parent then sends Dale the request, citing the scope id and `t15u`, passive only, no scope expansion. `t15u` is standing for this recurring request only. The brief also records the daily note's MANIFEST row under `t15u`; that reading is disputed ([approvals-snapshot](../../../../../_shared/reference/approvals-snapshot.md), row `t15u`), and until Hood rules the row needs his words (Stage 10). Ran daily 2026-11-29 to 2026-12-05. The brief names a verification-timing gap and does not describe it.
 
 1. Request: check the scope record's status. Write the request for the parent to relay. Form: `delegation-and-relay`.
 2. Receipt: look for the day's delta or no-change note and its evidence folder in `{KB}/recon/`. Missing by the next run: a finding, not a reason to collect it yourself.
-3. Gate V1: `verification-gates`. Its verdict goes in the daily note.
+3. Gate V1: `verification-gates`. Its verdict goes in the daily note. If this session cannot read the transcripts (R-2026-021), part (c) is missing and V1 is `fail (unproven)`.
 4. Indexing the delta is not part of this stage. It needs Hood's words every time (Stage 10).
 
 ## Stage 8 - Nightly Inbox to Graph promotion validation [OBSERVED]
@@ -94,7 +94,7 @@ Brief records: indexing a collector's artifacts needs Hood's own words every tim
 1. Count files in the lanes that have no MANIFEST row. Report the count and the list.
 2. Spot-check the previous night's auto-indexed rows: each row maps to one promoted file, the hash matches, and the update line cites `t48u`.
 3. A row that is not a graph promotion and cites `t48u` is a violation.
-4. Ask Hood, through the parent agent, naming the unindexed set. Append only after Hood's message, and cite its id on the update line. Then re-run Stage 1 and report the new head.
+4. Ask Hood, through the parent agent, naming the unindexed set. Today's daily note is in that set: no standing approval covers its row until Hood rules on `t15u` (Stage 7). Append only after Hood's message, and cite its id on the update line. Then re-run Stage 1 and report the new head.
 
 ## Stage 11 - Failure handling [OBSERVED once; rule PROPOSED]
 
