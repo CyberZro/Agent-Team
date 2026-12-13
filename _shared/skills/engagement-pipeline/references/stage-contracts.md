@@ -91,7 +91,7 @@ Skill: `verification-gates` (Hank). That skill owns how each gate is run. This b
 - **Outputs:** the governance note; a pass or fail record for the gate; in the daily case, a MANIFEST row for that note only, on Hood's words naming it.
 - **Check:** `roe-least-agency` C1, C1b, C2, C6, C13 (the live `roe-check.sh` for the machine parts). Any FAILED is an incident. A failed gate blocks the consuming stage.
 - **Gate:** no standing approval covers indexing the governance note until Hood rules on t15u. Hank cannot approve his own artifact alone: Hood countersigns (open for every daily note so far).
-- **Observed (example.com test run, precedent only):** past daily-note MANIFEST rows cite t15u. That reading is disputed: t15u covers the Stage 2 request only ([approvals-snapshot](../../../reference/approvals-snapshot.md), row `t15u`).
+- **Observed (example.com test run, precedent only):** past daily-note MANIFEST rows cite t15u. That reading is disputed: the brief also says t15u covers no indexing ([approvals-snapshot](../../../reference/approvals-snapshot.md), row `t15u`). Read the message itself before relying on either reading.
 
 ### 4b. Indexing of the collector's artifacts
 

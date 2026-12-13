@@ -42,7 +42,7 @@ Rules:
 ## Tooling: what can be built now, and what waits
 
 - **Can be built now, not built:** a vector-shape check in `report_draft_lint.py`. It would report a `CVSS:4.0` vector that lacks the prefix, misses or repeats one of the eleven mandatory base metrics (AV, AC, AT, PR, UI, VC, VI, VA, SC, SI, SA), uses a value outside the specification's table, or names an unknown metric. It is left unbuilt until Hood answers decision 2 below (FAIL or WARN). The metric names and values are facts from the FIRST specification's vector-string table.
-- **Waits: the score.** CVSS v4.0 scores come from a lookup table of macrovectors and an interpolation step. They are not a formula one can type. The candidate is a standard-library port of Red Hat's `cvss-v4-calculator` (BSD-2-Clause), self-tested against a second calculator. Copying that code is intake, so it waits for Hood's words "resume the GitHub intake". Until then the line reads `score: not computed`.
+- **Waits: the score.** CVSS v4.0 scores come from a lookup table of macrovectors and an interpolation step. They are not a formula one can type. The candidate is a standard-library port of Red Hat's `cvss-v4-calculator` (BSD-2-Clause), self-tested against a second calculator. Copying that code is third-party intake, so it waits for the paused intake to resume ([decisions.md](decisions.md), "Third-party skills", PACK-39 to PACK-43) and for Hood's own words approving this copy. Until then the line reads `score: not computed`.
 - **Later, needs a fetch approval:** optional context lines from dated, hashed snapshots of CISA KEV (in the list or not, and the date added) and FIRST EPSS (likelihood only, never severity).
 
 ## Decision asked of Hood

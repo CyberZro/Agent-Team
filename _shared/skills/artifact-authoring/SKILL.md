@@ -68,12 +68,12 @@ Every non-README artifact also carries `scope_ref` (check C7 in `roe-least-agenc
 
 1. Copy the blank block from [references/front-matter-template.md](references/front-matter-template.md). Fill all twelve fields, and `scope_ref`: the scope id, or `none - <why>`. Without a filled `scope_ref` a non-README file FAILs A11 (C7).
 2. `timestamp`: run `TZ=America/Chicago date +%Y-%m-%dT%H:%M:%S%:z` and paste the output. Do not type a time from memory and do not date ahead.
-   **No shell.** Cotton and Dale hold no `Bash` (PACK-48), so they cannot run `date`. Take one of two routes (PROPOSED, for Hood). Never type a time or a date from memory.
+   **No shell.** Cotton and Dale hold no `Bash` (PACK-48), so they cannot run `date`. Two routes are PROPOSED, for Hood. **Until Hood adopts one, a no-shell author stops here: stop condition 3.** Once adopted, take one of them. Never type a time or a date from memory.
    - a. The parent put the current America/Chicago time, taken from `date`, in the task message. Write that value as `timestamp`, and take the filename and id date from it. Add one body line: `timestamp source: parent task message, <message id, or the line quoted>`. It is the time the parent ran `date`, not the time you wrote.
    - b. The message gives today's date but no time. Write `timestamp: "pending, no shell"`, exactly, and take the filename and id date from the message. In the handoff, name the path and say the timestamp is pending. Hank runs `date` at his gate and records the time with the file's hash in his gate note, which is then the timestamp of record ([integrity-records](../integrity-records/SKILL.md), Stage 1, step 4). He never edits your file. Until that note exists, nothing reads, cites or relies on the artifact.
    - No date in the message either: stop condition 3.
-   On either route you do not run the lint. Hank runs it at his gate, before anything else reads the artifact. On route b every timestamp check the gate runs FAILs on `pending, no shell`: A05 in `artifact_lint`, and D09 in `delta_lint` for a delta. The file keeps those FAILs. That is intended: it shows the file holds no time of its own, and the gate note holds it. Any other FAIL fails the gate.
-   Hank's gate procedure does not yet carry route b. The matching step for [verification-gates](../../../bots/hank-hill/skills/verification-gates/SKILL.md) Stage 1, step 5 is PROPOSED to its owner: run `date`, record the time with the hash in the gate note, run `artifact_lint`, and read A05 or D09 on `pending, no shell` as settled by that note. Until it is adopted, a route-b artifact fails its gate.
+   On either route you would not run the lint: under the PROPOSED gate step below, Hank runs it at his gate, before anything else reads the artifact. On route b every timestamp check the gate runs FAILs on `pending, no shell`: A05 in `artifact_lint`, and D09 in `delta_lint` for a delta. The file keeps those FAILs. That is intended: it shows the file holds no time of its own, and the gate note holds it. Any other FAIL fails the gate.
+   Hank's gate procedure carries neither route yet: its Stage 1, step 5 runs no `artifact_lint`. The matching step for [verification-gates](../../../bots/hank-hill/skills/verification-gates/SKILL.md) Stage 1, step 5 is PROPOSED to its owner: on either route, run `artifact_lint` (and `delta_lint` for a delta); on route b, also run `date`, record the time with the hash in the gate note, and read A05 or D09 on `pending, no shell` as settled by that note. Until it is adopted, an artifact written on either route fails its gate.
 3. `signoff: pending Hank Hood`. Hank's own artifacts add that Hood countersigns (R10). Never write that Hood approved. Once Hood has countersigned in chat, the only other allowed value is `countersigned by Hank Hood, tNNu`, where `tNNu` stands for his real message id: ASCII digits, nothing more. Never copy an id from an example. Only someone who read that message in chat writes it (R3). The lint WARNs on that value (A08). It FAILs any other value, including one with a t-form id somewhere inside it.
 4. `evidence`: path plus sha256 for every item, computed now. How: `integrity-records`. An empty evidence field is a finding, not a default.
 5. No secrets anywhere in the file: a path and a redacted marker instead (R13, [roe-least-agency](../roe-least-agency/SKILL.md)).
@@ -100,7 +100,7 @@ Every non-README artifact also carries `scope_ref` (check C7 in `roe-least-agenc
 ### Stage 5 - lint, then log
 
 1. Run `python3 -I -B scripts/artifact_lint.py <artifact.md>`. It checks form only: readable text (strict UTF-8, no hidden characters), front matter, the twelve fields, filename, timestamp, signoff, id format, lines that look like secrets, and a filled `scope_ref` on every non-README file (A11).
-   No shell: you do not run it. Hank runs it at his gate (Stage 2, step 2).
+   No shell: you cannot run it. Under the PROPOSED routes Hank runs it at his gate (Stage 2, step 2); until Hood adopts one, a no-shell author has stopped at that step.
 2. Fix every FAIL before you hash, log or cite the file. The one exception is the timestamp check on `timestamp: "pending, no shell"` (Stage 2, step 2, route b): A05 here, and D09 in a delta's `delta_lint`. Hank's gate note settles it, once his gate carries that step. Record each WARN in the stage `check.md`; do not hide it.
 3. Log the file: `integrity-records`. From that line on the artifact is write-once.
 
@@ -119,7 +119,7 @@ For a diagram file, also run `python3 -I -B scripts/artifact_lint.py --diagram <
 
 1. The artifact type has no row in the id table: do not invent a prefix. Ask Hank Hill, who owns `{KB}/standards/`, by handoff artifact.
 2. A file with your filename exists, or the file you need to change is cited by hash or indexed: do not edit. Supersede, or ask Hood through the parent.
-3. You cannot run `date`, and the task message gives neither the time (route a) nor today's date (route b in Stage 2, step 2): stop and ask the parent for the output of `TZ=America/Chicago date +%Y-%m-%dT%H:%M:%S%:z`. Do not guess the time or the date.
+3. You cannot run `date`: stop. Do not guess the time or the date. The no-shell routes in Stage 2, step 2 are PROPOSED; until Hood adopts one, this is where a no-shell author stops. Once one is adopted, stop only when the task message gives neither the time (route a) nor today's date (route b), and ask the parent for the output of `TZ=America/Chicago date +%Y-%m-%dT%H:%M:%S%:z`.
 4. You are about to write `DECIDED`, or a signoff other than pending, without having read Hood's message yourself: stop.
 5. A secret would land in the file: stop, record the path and a redacted marker, tell Hank.
 

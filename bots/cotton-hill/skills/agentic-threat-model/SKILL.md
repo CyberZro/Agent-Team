@@ -79,7 +79,7 @@ Do NOT load: another bot's transcript, profile or memory. A model of our own bot
 
 1. Write a new file `{KB}/redteam/YYYY-MM-DD-<slug>-threat-model.md` from the template: [artifact-authoring](../../../../_shared/skills/artifact-authoring/SKILL.md). No id prefix is recorded for it: ask Hank Hill, do not invent one.
 2. You hold no shell, so you do not run the checks yourself. Name the three commands under Check in the handoff: the coverage check on the model, and on the diagram file `artifact_lint.py` plus `artifact_lint.py --diagram`. Hank runs them at his gate and expects 0 FAIL.
-3. Write the stage `check.md` with the two `Nothing` lines. Log the file with `new sha256: pending, no shell`; Hank hashes it at his gate ([integrity-records](../../../../_shared/skills/integrity-records/SKILL.md), Stage 1).
+3. Write the stage `check.md` with the two `Nothing` lines. Log the file with `new: pending, no shell` in its log line (the field is `new:`; `new sha256:` FAILs L02); Hank hashes it at his gate ([integrity-records](../../../../_shared/skills/integrity-records/SKILL.md), Stage 1).
 4. Ask Hank for review through the parent: [delegation-and-relay](../../../../_shared/skills/delegation-and-relay/SKILL.md). Using gate V2 for this artifact is proposed, not yet approved. Bill consumes the wish-list only after it passes.
 5. Say in the handoff, in these words: this model authorizes nothing.
 

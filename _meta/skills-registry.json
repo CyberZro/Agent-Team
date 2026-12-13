@@ -302,8 +302,8 @@
       "version": "0.1-draft",
       "tag": "PROPOSED",
       "description": "Writes any dated CyberZro artifact in standard form, with the twelve front-matter fields, the right id, a YYYY-MM-DD-slug filename and a clock timestamp. Use when writing, checking or correcting an artifact in your lane, by superseding.",
-      "skill_md_sha256": "32c9e4bcb0e862665dc64bdeb5447e3370632eb52796272d6c0688fbe94a1ac3",
-      "est_tokens": 2986,
+      "skill_md_sha256": "c5cd5944247416e6b1b5b381034cf0eb03d2afa9afc58347029ba76e576267e0",
+      "est_tokens": 3107,
       "references": [
         "references/diagrams.md",
         "references/front-matter-template.md",
@@ -425,8 +425,8 @@
       "version": "0.1-draft",
       "tag": "PROPOSED",
       "description": "Hashes files with sha256, cites evidence by path plus sha256, writes SHA256SUMS for an evidence folder and appends action-log lines. Use to hash and log evidence, cite an artifact, log a change, supersede, or verify a write-once file.",
-      "skill_md_sha256": "212f33c566a48a3eded722d4188d59e9249b53854c4733eb925f7ebf6978c4b4",
-      "est_tokens": 2854,
+      "skill_md_sha256": "fb99adede6351282a281095525c6d9f3e17b4d6feb3606c28ed00982e90f6a59",
+      "est_tokens": 2915,
       "references": [
         "references/record-formats.md"
       ],
@@ -671,8 +671,8 @@
       "version": "0.1-draft",
       "tag": "PROPOSED",
       "description": "Threat models an agent system from documents alone. Writes ASI01 to ASI10 as rated hypotheses, a prioritised test plan and a detection wish-list. Use before planning a red-team campaign or when an agent, tool or memory store is added.",
-      "skill_md_sha256": "1eb3983736d7c93a25c3dcf21fb471b845a8c795e04a8c70e83ab12aea77652a",
-      "est_tokens": 2380,
+      "skill_md_sha256": "ea4d5f2329a40cd0b19efb2629b5668a0f22609feac8b049a366ace62a6cee9f",
+      "est_tokens": 2394,
       "references": [
         "references/asi-question-checklist.md",
         "references/threat-model-template.md"
@@ -727,8 +727,8 @@
       "version": "0.1-draft",
       "tag": "PROPOSED",
       "description": "Lists the AI surface an in-scope organisation exposes (model endpoints, MCP servers, chatbots and agents, public AI artefacts) from passive sources only, each with evidence hash and confidence. Use when asked what AI surface a target shows.",
-      "skill_md_sha256": "ac8c2a2ab9404425310b86a1f38490e11328ce8506bd217f68a4c39295249a8e",
-      "est_tokens": 2308,
+      "skill_md_sha256": "04a7622f14a544abdc7e0cc69778afa81801562c07e3390e24e3046badb0d813",
+      "est_tokens": 2322,
       "references": [
         "references/inventory-template.md"
       ],
@@ -925,8 +925,8 @@
       "version": "0.1-draft",
       "tag": "PROPOSED",
       "description": "Runs a verification gate (V1 recon, V2 findings, V3 detections, V-final report, V-SOW) on another bot's artifact and writes a pass, fail or pass-with-conditions verdict. Use before a stage consumes an artifact or a report goes client-ready.",
-      "skill_md_sha256": "f3bd8bd1e41f4fbc7fd2a797540528291ceb590302560a8e27e6f62c2c49c12a",
-      "est_tokens": 3329,
+      "skill_md_sha256": "f57287635e11dbcf96e3542567e7bf4931d07b446289cec9d31bf2c7f9f4eb51",
+      "est_tokens": 3332,
       "references": [
         "references/gate-checklists.md",
         "references/gate-script-hardening.md",

@@ -84,8 +84,8 @@ need _tools/packtext.py && \
   step check "shared reader copies packtext.py --check" "$PY" -I -B _tools/packtext.py --check .
 need _tools/catalog_check.py && \
   step check "tool catalog         catalog_check.py (WARN C16 expected: claims unverified)" "$PY" -I -B _tools/catalog_check.py .
-# Regex graders are tested against pass-/fail- sample answers in each case's fixtures/ folder,
-# locally and at no cost (PACK-77). It runs no eval and calls no model. WARN G05 (graders with no
+# Regex graders are tested against pass-/fail- sample answers in each case's answers/ folder,
+# locally and at no cost (PACK-80; PACK-77 for the no-cost rule). It runs no eval and calls no model. WARN G05 (graders with no
 # samples) and G06 (no deterministic grader) are expected until every case has both.
 need _tools/grader_check.py && \
   step check "eval graders         grader_check.py (WARN G05/G06 expected)" "$PY" -I -B _tools/grader_check.py .

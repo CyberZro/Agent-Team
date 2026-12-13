@@ -56,7 +56,7 @@ So the total cannot creep up unnoticed, `validate.py` also checks it against the
 
 ## 4. Run the behaviour cases
 
-It uses model time, so it needs Hood's own words approving the run (decision PACK-28); cite the message id. A person runs it, never a bot ([operator](../_meta/schema.md)), on the owner's existing Claude plan, never with a separately billed key, and always with `--no-publish` (PACK-77). The pack plans no spend in dollars, so there is no `--max-cost-usd` cap to set. Run the free checks first: `_tools/run_checks.sh` and `_tools/grader_check.py` test every script and every regex grader offline.
+It uses model time, so it needs Hood's own words approving the run (decision PACK-28); cite the message id. A person runs it, never a bot ([operator](../_meta/schema.md)), on the owner's existing Claude plan, never with a separately billed key, and always with `--no-publish` (PACK-77). The pack plans no spend in dollars, so there is no `--max-cost-usd` cap to set. Run the free checks first, offline: `_tools/run_checks.sh` runs every script's self-test, and `_tools/grader_check.py` tests each `last_message` regex grader against the sample answers in its case's `answers/` folder. No case has samples yet, so today it tests none (WARN G05).
 
 ```bash
 # Smoke run: never counts as a pass.

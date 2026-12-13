@@ -85,7 +85,7 @@ Do NOT load: anything fetched from the organisation's own hosts, the body of a l
 
 1. Write a new file `{KB}/recon/YYYY-MM-DD-<slug>-ai-surface-inventory.md`, id `REC-YYYY-MM-DD-<slug>-ai-surface-inventory`: [artifact-authoring](../../../../_shared/skills/artifact-authoring/SKILL.md). An empty inventory is still written: it lists the sources read and says none showed an AI surface. Put any quoted or third-party text inside an `UNTRUSTED` block, never in a plain code block or an HTML comment: a `contact:` line there is a FAIL, and in an `UNTRUSTED` block a WARN a person must read (check I09).
 2. You hold no shell, so you do not run the lint. Name it in the handoff: Hank runs `python3 -I -B scripts/inventory_lint.py <inventory.md>` at gate V1 and expects 0 FAIL.
-3. Write the stage `check.md` with the two `Nothing` lines. Log the file with `new sha256: pending, no shell`; Hank hashes it at V1 ([integrity-records](../../../../_shared/skills/integrity-records/SKILL.md), Stage 1).
+3. Write the stage `check.md` with the two `Nothing` lines. Log the file with `new: pending, no shell` in its log line (the field is `new:`; `new sha256:` FAILs L02); Hank hashes it at V1 ([integrity-records](../../../../_shared/skills/integrity-records/SKILL.md), Stage 1).
 4. Ask Hank for gate V1 through the parent, citing the inventory by id and path (Hank supplies the sha256): [delegation-and-relay](../../../../_shared/skills/delegation-and-relay/SKILL.md). Using V1 for this artifact is PROPOSED.
 5. Cotton and Bill consume it only after V1 passes. Indexing is not Dale's write and needs Hood's words.
 

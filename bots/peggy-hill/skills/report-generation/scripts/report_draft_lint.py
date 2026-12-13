@@ -53,9 +53,10 @@ claim cited in a comment still fails L05; a bare LLM id, or an id of another edi
 still fails L07).
 
 It does not open the cited evidence and does not prove a hash matches a file. Tables and
-text inside code fences are ignored. A line that starts with ``` and has another backtick after
-them is an inline code span, not a fence (as in framework_lint.py). Standard library only. Read-only: writes nothing except
-inside a temporary directory during --self-test. Exit code = number of FAIL lines, capped at 100.
+text inside code fences are ignored. Outside a fence, a line that starts with ``` and has another
+backtick after them is an inline code span, not a fence; inside a fence, only a bare fence line of
+the same character closes it (both as in framework_lint.py). Standard library only. Read-only:
+writes nothing except inside a temporary directory during --self-test. Exit code = number of FAIL lines, capped at 100.
 An unknown option exits 2.
 """
 import re
@@ -291,10 +292,17 @@ def unfenced(text):
     for line in text.splitlines():
         s = line.lstrip()
         if s.startswith("```") or s.startswith("~~~"):
-            if not fence and s[0] == "`" and "`" in s.lstrip("`"):
-                out.append(line)  # an inline code span such as ```x```, not a fence (as framework_lint.py)
+            if fence:
+                # Only a bare fence line of the same character closes it (as framework_lint.py);
+                # a line such as ```x``` inside a fence stays fenced text.
+                if s[0] == fence[0] and not s.rstrip().strip(fence[0]):
+                    fence = None
+                out.append("")
                 continue
-            fence = None if fence == s[:3] else (fence or s[:3])
+            if s[0] == "`" and "`" in s.lstrip("`"):
+                out.append(line)  # outside a fence, ```x``` is an inline code span, not a fence
+                continue
+            fence = s[:3]
             out.append("")
             continue
         out.append("" if fence else line)
@@ -595,6 +603,10 @@ def self_test():
                                                                   "```\nLLM01:2026 quoted from a source\n```"), claims, set()),
         ("llm-ids-mixed-after-inline-code-span", fm + body.replace("carried from the source.", "carried from the source.\n"
                                                                    "```x``` LLM01:2026 Prompt Injection\nmore text"), claims, {"L07"}),
+        # Inside an open fence, a line such as ```x``` does not close it: only a bare fence line
+        # does, as in framework_lint.py (final verify, 2026-12-13).
+        ("llm-id-fenced-after-inline-span-line", fm + body.replace("carried from the source.", "carried from the source.\n"
+                                                                   "```\n```x```\nLLM01:2026 quoted from a source\n```"), claims, set()),
         # H4: an empty draft or an empty claims file never passes
         ("empty-draft", "", claims, {"L01", "L05", "L06"}),
         ("empty-claims", fm + body, "", {"L02", "L05"}),

@@ -250,7 +250,7 @@ Findings: 118. None critical, 21 high, 71 medium, 26 low. Of the 92 high and med
 
 **The request.** The session's user asked the builder to carry out its recommendations with no paid model use ("No paid eval runs"), and to keep every hold. That answer is the user's, not Hood's: it narrows spending and approves nothing (PACK-77).
 
-**Doc alignment (PACK-78).** Nine workers, each limited to its own paths, brought skill bodies and references in line with the eight scripts made fail-closed at `f5ee738`. Their input was 100 routed changes and 19 doc findings from the Dec 12 review. Three reviewers, one per batch of three units, read every diff against the code and ran probes; each returned "repair needed", with 3, 5 and 2 findings. Three repair agents fixed 8 of the 10 and routed 2 outside their paths; the builder fixed those 2 (the pipeline contract's Dale signoff line and `setup/install.md` section 4) and one more line it found (`setup/agent-record-proposals/CONTEXT.md`, AP-10). Two script changes came out of the round: `verify_evidence.py --self-test` now counts a case that crashes as wrong and still prints its summary, and `report_draft_lint.py` reads an inline code span such as ```` ```x``` ```` as text, not as the start of a fence. Each was shown red before green. The workers, reviewers and repair agents are AI, not human practitioners. Self-test counts recorded in earlier sections are left as they were: they record those rounds.
+**Doc alignment (PACK-78).** Nine workers, each limited to its own paths, brought skill bodies and references in line with the eight scripts made fail-closed at `f5ee738`. Their input was 100 routed changes and 19 doc findings from the Dec 12 review. Three reviewers, one per batch of three units, read every diff against the code and ran probes; each returned "repair needed", with 3, 5 and 2 findings. Three repair agents fixed 8 of the 10 and routed 2 outside their paths; the builder fixed those 2 (the pipeline contract's Dale signoff line and `setup/install.md` section 4) and one more line it found (`setup/agent-record-proposals/CONTEXT.md`, AP-10). Three script changes came out of the round: `verify_evidence.py --self-test` now counts a case that crashes as wrong and still prints its summary; `report_draft_lint.py` reads an inline code span such as ```` ```x``` ```` as text, not as the start of a fence; and `delta_lint.py` D07's FAIL message shows the placeholder `tNNu` instead of a real-looking id (one new case). The first two were shown red before green. This sentence first said two; the final verification below found the third. The workers, reviewers and repair agents are AI, not human practitioners. Self-test counts recorded in earlier sections are left as they were: they record those rounds.
 
 **Free grader tests (PACK-80).** `_tools/grader_check.py` runs each `last_message` regex grader the way the CLI does (JavaScript syntax, ASCII classes, `$` at the very end only), offline, against sample answers in a case's `answers/` folder. Its self-test was also checked by mutation: disabling G04, the `$` rewrite, `re.ASCII`, G03 or G06 each made exactly one case wrong. On the pack it reports 42 cases, 3 regex graders, no sample answers yet, and 42 WARN: 40 cases have no deterministic grader (G06), and 2 have regex graders that no sample tests (G05).
 
@@ -262,6 +262,19 @@ Findings: 118. None critical, 21 high, 71 medium, 26 low. Of the 92 high and med
 |---|---|
 | `validate.py` | 8 agents, 27 skills, 42 eval cases: 0 FAIL, 5 WARN |
 | `sh _tools/run_checks.sh` | 111 steps, 0 failed (75 of them usage steps) |
-| self-tests | 25 scripts, 1,815 cases, 0 wrong. New: `grader_check.py` 59. Changed since the Dec 12 record: `verify_evidence.py` 76, `report_draft_lint.py` 72 |
+| self-tests | 25 scripts, 1,832 cases, 0 wrong. New: `grader_check.py` 75. Changed since the Dec 12 record: `verify_evidence.py` 76, `report_draft_lint.py` 73, `delta_lint.py` 61 |
 | `grader_check.py` | 42 cases, 3 regex graders, 0 sample answers, 0 FAIL, 42 WARN |
 | eval runs | none: no case has been run, so no performance claim is made |
+
+**Final verification (Dec 13).** After commit `6a05396`, two read-only refuters, one reading code against docs and one reading governance and cross-file consistency, reported 15 findings: 0 high, 6 medium, 9 low. One was reported by both. All were reproduced and fixed in the next commit, and the numbers above are the counts after those fixes. The two script fixes were each shown red before green:
+- `grader_check.py` read an escaped backslash as an escape and syntax inside `[...]` as syntax (`[*+]` was "possessive"). It also ran `.` and flag `i` unlike JavaScript. It now matches JavaScript's `.`, and it refuses `{,n}` and a non-ASCII letter under flag `i`. Sixteen cases were added, eleven of them red. A pattern that does not compile now counts as a wrong case instead of crashing the self-test.
+- `report_draft_lint.py` closed an open fence on a line such as ```` ```x``` ````; only a bare fence line closes one now (one case, red then green).
+
+The document fixes:
+- The no-shell timestamp routes now say in every place that a no-shell author stops at that step until Hood adopts a route. Running `artifact_lint` at Hank's gate is part of the PROPOSED gate step.
+- The log field is `new: pending, no shell` in Cotton's, Dale's and Hank's skills and in PACK-48 (`new sha256:` FAILs L02).
+- `install.md`, `run_checks.sh`, PACK-28, PACK-77 and PACK-80 now agree with each other.
+- The t15u sentence in the pipeline contract no longer settles a dispute its source leaves open.
+- The severity proposal names the intake rows it waits on instead of a phrase the pack does not contain.
+
+Both refuters also confirmed the invariants: no `AGENT.md`, description or stage tag changed, no approval claimed, no framework id added. The CVSS v4.0 and SSVC facts in the proposal match the FIRST and CISA pages.

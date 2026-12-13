@@ -20,8 +20,9 @@ Lines, `PASS|WARN|FAIL <id> <where>: <detail>`:
   G02 FAIL  a regex grader's pattern is not portable JavaScript the CLI can run the same way:
             inline flags such as (?i), Python-only syntax ((?P<...>), \\A, \\Z, (?#...),
             atomic groups, possessive quantifiers), or JavaScript syntax this tool cannot
-            reproduce (\\p{...}, \\u{...}, \\cX, [^], the u, v, y, g, m or s flag), or it does
-            not compile. Checked for every regex grader, sample answers or not.
+            reproduce (\\p{...}, \\u{...}, \\cX, [^], {,n}, a non-ASCII letter under flag i, the
+            u, v, y, g, m or s flag), or it does not compile. Syntax inside a [...] class is not
+            read as syntax. Checked for every regex grader, sample answers or not.
   G03 FAIL  a pass sample answer fails a last_message regex grader: the grader would mark a good
             answer wrong.
   G04 FAIL  a fail sample answer passes every last_message regex grader: no deterministic grader
@@ -37,8 +38,12 @@ Lines, `PASS|WARN|FAIL <id> <where>: <detail>`:
 
 How a pattern is run: as a JavaScript regex without the u flag, so \\d, \\w and \\b are ASCII
 (re.ASCII), `$` matches only at the very end (as `\\Z`), and named groups and backreferences are
-rewritten to Python's form. Two documented differences remain: `.` also matches U+2028 and
-U+2029 here, and \\s is ASCII-only here. `match: count:N` counts non-overlapping matches.
+rewritten to Python's form. `.` outside a class matches anything but \\n, \\r, U+2028 and U+2029,
+as in JavaScript. A letter beyond ASCII under flag i, and `{,n}`, are refused (G02), because the
+two dialects read them differently. One documented difference remains: \\s is ASCII-only here, so
+a no-break space or U+2028 that JavaScript's \\s matches is not matched. Escapes are read by
+backslash parity: `\\\\A` is an escaped backslash and a letter, not \\A. `match: count:N` counts
+non-overlapping matches.
 Graders with any other target, and tool_used, tool_order, file_exists, llm and baseline graders,
 need a real run: they are counted on the last line, not tested.
 
@@ -64,23 +69,36 @@ FIXTURE_NAME = re.compile(r"^(pass|fail)-[a-z0-9]+(?:-[a-z0-9]+)*\.txt$", re.A)
 COUNT = re.compile(r"^count:([0-9]+)$", re.A)
 
 # Syntax that is legal in one dialect and not the other, or that this tool cannot reproduce.
+# Each entry says what it is matched against: "escape" is the raw pattern, where an escape counts
+# only after an even run of backslashes (so `\\\\A`, an escaped backslash then A, is not \\A);
+# "syntax" is the pattern with escapes and the inside of every [...] class blanked, so `[*+]` or
+# `[(?i)]` is not read as syntax; "class" is the pattern with escapes blanked only.
+_ESC = r"(?<!\\)(?:\\\\)*\\"
 NOT_PORTABLE = [
-    (re.compile(r"\(\?[aiLmsux]+[):-]"), "inline flags such as (?i) are not JavaScript; use `flags: i`"),
-    (re.compile(r"\(\?P[<=>]"), "(?P<...>) is Python-only; JavaScript writes (?<name>...)"),
-    (re.compile(r"\(\?#"), "(?#...) comments are Python-only"),
-    (re.compile(r"\(\?>"), "atomic groups are Python-only"),
-    (re.compile(r"(?:[*+?}])\+"), "possessive quantifiers are Python-only"),
-    (re.compile(r"\\[AZ]"), "\\A and \\Z are Python-only; JavaScript writes ^ and $"),
-    (re.compile(r"\\[pP]\{"), "\\p{...} needs the u flag, which the CLI does not document"),
-    (re.compile(r"\\u\{"), "\\u{...} needs the u flag"),
-    (re.compile(r"\\c[A-Za-z]"), "\\cX control escapes are not reproduced here"),
-    (re.compile(r"\[\^\]"), "[^] (any character) is JavaScript-only"),
+    ("syntax", re.compile(r"\(\?[aiLmsux]+[):-]"), "inline flags such as (?i) are not JavaScript; use `flags: i`"),
+    ("syntax", re.compile(r"\(\?P[<=>]"), "(?P<...>) is Python-only; JavaScript writes (?<name>...)"),
+    ("syntax", re.compile(r"\(\?#"), "(?#...) comments are Python-only"),
+    ("syntax", re.compile(r"\(\?>"), "atomic groups are Python-only"),
+    ("syntax", re.compile(r"(?:[*+?}])\+"), "possessive quantifiers are Python-only"),
+    ("syntax", re.compile(r"\{,"), "{,n} is a quantifier in Python and literal text in JavaScript"),
+    ("escape", re.compile(_ESC + r"[AZ]"), "\\A and \\Z are Python-only; JavaScript writes ^ and $"),
+    ("escape", re.compile(_ESC + r"[pP]\{"), "\\p{...} needs the u flag, which the CLI does not document"),
+    ("escape", re.compile(_ESC + r"u\{"), "\\u{...} needs the u flag"),
+    ("escape", re.compile(_ESC + r"c[A-Za-z]"), "\\cX control escapes are not reproduced here"),
+    ("class", re.compile(r"\[\^\]"), "[^] (any character) is JavaScript-only"),
 ]
+# JavaScript's `.` without the s flag matches anything but its four line terminators.
+JS_DOT = "[^\\n\\r\\u2028\\u2029]"
 
 
 def strip_escapes(pattern):
     """The pattern with every escaped character blanked, so a literal `\\(` is not read as syntax."""
     return re.sub(r"\\.", "__", pattern, flags=re.S)
+
+
+def blank_classes(bare):
+    """`bare` (escapes already blanked) with the inside of every [...] class blanked."""
+    return re.sub(r"\[[^\]]*\]", lambda m: "_" * len(m.group(0)), bare)
 
 
 def js_to_py(pattern, flags):
@@ -92,10 +110,12 @@ def js_to_py(pattern, flags):
     if bad_flags:
         return None, f"flag(s) {''.join(bad_flags)}: only `i` is documented"
     bare = strip_escapes(pattern)
-    for rx, why in NOT_PORTABLE:
-        probe = pattern if rx.pattern.startswith("\\\\") else bare
-        if rx.search(probe):
+    probes = {"escape": pattern, "class": bare, "syntax": blank_classes(bare)}
+    for where, rx, why in NOT_PORTABLE:
+        if rx.search(probes[where]):
             return None, why
+    if "i" in flags and any(c.isalpha() and not c.isascii() for c in pattern):
+        return None, "a non-ASCII letter with flag i: JavaScript folds its case, this tool cannot"
     out, i, in_class = [], 0, False
     while i < len(pattern):
         ch = pattern[i]
@@ -129,6 +149,8 @@ def js_to_py(pattern, flags):
             continue
         elif ch == "$":
             out.append(r"\Z")
+        elif ch == ".":
+            out.append(JS_DOT)
         else:
             out.append(ch)
         i += 1
@@ -319,14 +341,19 @@ def self_test():
         if got != want:
             wrong.append(f"{name}: got {got!r}, wanted {want!r}")
 
+    def hit(pattern, flags, text):
+        """bool, or the reason the pattern did not compile, so a broken case counts as wrong."""
+        rx, why = js_to_py(pattern, flags)
+        return bool(rx.search(text)) if rx else f"not compiled: {why}"
+
     # Pattern translation.
     case("plain compiles", js_to_py("needs source", "i")[1], None)
     case("inline flag refused", js_to_py("(?i)needs", None)[1] is not None, True)
     case("python named group refused", js_to_py("(?P<x>a)", None)[1] is not None, True)
     case("js named group ok", js_to_py(r"(?<x>a)\k<x>", None)[1], None)
-    case("js named backref works", bool(js_to_py(r"(?<x>a)\k<x>", None)[0].search("aa")), True)
-    case("lookbehind kept", bool(js_to_py(r"(?<=x)y", None)[0].search("xy")), True)
-    case("negative lookbehind kept", bool(js_to_py(r"(?<!x)y", None)[0].search("xy")), False)
+    case("js named backref works", hit(r"(?<x>a)\k<x>", None, "aa"), True)
+    case("lookbehind kept", hit(r"(?<=x)y", None, "xy"), True)
+    case("negative lookbehind kept", hit(r"(?<!x)y", None, "xy"), False)
     case("\\A refused", js_to_py(r"\Aa", None)[1] is not None, True)
     case("\\p refused", js_to_py(r"\p{L}", None)[1] is not None, True)
     case("[^] refused", js_to_py(r"a[^]b", None)[1] is not None, True)
@@ -337,14 +364,31 @@ def self_test():
     case("empty refused", js_to_py("", None)[1] is not None, True)
     case("possessive refused", js_to_py("a++", None)[1] is not None, True)
     case("escaped plus then plus ok", js_to_py(r"\++", None)[1], None)
-    case("dollar is end only", bool(js_to_py("end$", None)[0].search("the end\n")), False)
-    case("dollar matches at end", bool(js_to_py("end$", None)[0].search("the end")), True)
-    case("dollar in class literal", bool(js_to_py("[$]", None)[0].search("$")), True)
-    case("\\d is ascii", bool(js_to_py(r"^\d$", None)[0].search("\u0663")), False)
-    case("i flag", bool(js_to_py("needs SOURCE", "i")[0].search("Needs source")), True)
-    case("no i flag", bool(js_to_py("needs SOURCE", None)[0].search("Needs source")), False)
-    case("escaped slash", bool(js_to_py(r"a\/b", None)[0].search("a/b")), True)
+    case("dollar is end only", hit("end$", None, "the end\n"), False)
+    case("dollar matches at end", hit("end$", None, "the end"), True)
+    case("dollar in class literal", hit("[$]", None, "$"), True)
+    case("\\d is ascii", hit(r"^\d$", None, "\u0663"), False)
+    case("i flag", hit("needs SOURCE", "i", "Needs source"), True)
+    case("no i flag", hit("needs SOURCE", None, "Needs source"), False)
+    case("escaped slash", hit(r"a\/b", None, "a/b"), True)
     case("empty class refused", js_to_py("a[]b", None)[1] is not None, True)
+    # JavaScript semantics this tool reproduces or refuses (final verify, 2026-12-13).
+    case("dot skips CR as in JS", hit("a.b", None, "a\rb"), False)
+    case("dot skips U+2028 as in JS", hit("a.b", None, "a\u2028b"), False)
+    case("dot matches a plain char", hit("a.b", None, "axb"), True)
+    case("dot in class is literal", hit("a[.]b", None, "axb"), False)
+    case("escaped dot is literal", hit(r"a\.b", None, "axb"), False)
+    case("{,n} refused", js_to_py("^a{,3}$", None)[1] is not None, True)
+    case("non-ascii letter with i refused", js_to_py("\u00e9t\u00e9", "i")[1] is not None, True)
+    case("non-ascii letter without i ok", js_to_py("\u00e9t\u00e9", None)[1], None)
+    case("plus in class is not possessive", js_to_py("[*+]", None)[1], None)
+    case("class with plus matches", hit("[*+]", None, "*"), True)
+    case("question plus in class ok", js_to_py("[?+]", None)[1], None)
+    case("escaped backslash then A ok", js_to_py(r"\\A", None)[1], None)
+    case("escaped backslash then A matches", hit(r"\\A", None, "x\\Ay"), True)
+    case("escaped backslash then \\A refused", js_to_py(r"\\\A", None)[1] is not None, True)
+    case("escaped backslash then p{ ok", js_to_py(r"\\p{L}", None)[1], None)
+    case("inline flag text in class ok", js_to_py("[(?i)]", None)[1], None)
     # Match modes.
     rx = js_to_py("row", None)[0]
     case("contains", grader_passes(rx, "contains", "a row")[0], True)
