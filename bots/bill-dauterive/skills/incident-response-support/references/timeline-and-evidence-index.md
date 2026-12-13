@@ -32,7 +32,7 @@ Under the table, add a `SHA256SUMS` over any evidence folder in your own lane. E
 
 ## Timeline
 
-One row per event. A gap is a row.
+One row per event. A gap is a row too: see [Gap rows](#gap-rows) below.
 
 ```markdown
 | seq | time_utc | time_ct | source | event | kind | evidence_path | sha256 | confidence |
@@ -44,14 +44,37 @@ One row per event. A gap is a row.
 | Column | Rule |
 |---|---|
 | `seq` | 1, 2, 3 in time order. Rows with an unknown time go where the evidence best places them, and say why in `event`. |
-| `time_utc` | `YYYY-MM-DDTHH:MM:SSZ`, or `unknown` |
-| `time_ct` | the same instant with its Central Time offset: `-06:00` in standard time, `-05:00` in daylight time. `unknown` only when `time_utc` is `unknown`. |
+| `time_utc` | `YYYY-MM-DDTHH:MM:SSZ`, or `unknown`. Keep the fraction of a second when the source has one: `2026-12-07T14:03:22.250Z` (1 to 9 digits). |
+| `time_ct` | the same instant with its Central Time offset: `-06:00` in standard time, `-05:00` in daylight time, with the same fraction as `time_utc` when there is one. `unknown` only when `time_utc` is `unknown`. |
 | `source` | the `ev_id` and a locator: line, record id, page, timestamp in the file |
 | `event` | what the source shows, in neutral words. No conclusion about who or why. |
-| `kind` | `observed` (the source shows it) or `inferred` (you conclude it from other rows; name them in `event`) |
-| `evidence_path` | the `path` of the index row |
-| `sha256` | the `sha256` of the index row |
+| `kind` | `observed` (the source shows it), `inferred` (you conclude it from other rows; name them in `event`) or `gap` (a stretch with no data supplied: see below) |
+| `evidence_path` | the `path` of the index row; `none` in a gap row |
+| `sha256` | the `sha256` of the index row; `none` in a gap row |
 | `confidence` | `high`, `medium` or `low`. An unknown time is always `low`. |
+
+The lint compares times to the full precision written, so two events in the same second stay in order only if you keep their fractions.
+
+### Gap rows
+
+A gap is a stretch of time with no data supplied: a rotated log, a missing export, a source that was never sent. It is a row, so the reader sees the hole instead of a quiet period. A timeline with a gap row adds two columns at the end, `gap_end_utc` and `gap_reason`. A timeline with no gap row may leave them out.
+
+```markdown
+| seq | time_utc | time_ct | source | event | kind | evidence_path | sha256 | confidence | gap_end_utc | gap_reason |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 2 | 2026-12-07T14:05:00Z | 2026-12-07T08:05:00-06:00 | EV-01 lines 4415-4416 | no events in the supplied log between these times | gap | none | none | medium | 2026-12-07T14:40:00Z | log rotated; the rotated file was not supplied |
+```
+
+| Column | Rule for a gap row |
+|---|---|
+| `time_utc`, `time_ct` | the start of the gap, the last time data was supplied. Required: a gap with an unknown start FAILs. If a gap cannot be placed in UTC, do not write a gap row: record the hole under "what is unknown" and in the list of what you were not given. |
+| `gap_end_utc` | the end of the gap in UTC, after the start, or `open` when no later data was supplied |
+| `gap_reason` | why nothing was supplied, or `not known` and who was asked. Never empty. |
+| `source` | the rows or files that bound the gap, or `none supplied` |
+| `evidence_path`, `sha256` | `none` in both. A gap cites no evidence; a path or hash in a gap row FAILs. |
+| `kind` | `gap` |
+
+In a row that is not a gap, leave `gap_end_utc` and `gap_reason` empty. A row that is not a gap still needs a real evidence path and hash. A timeline of gap rows only cites no evidence and FAILs: it needs at least one observed or inferred row.
 
 ## Rules for both tables
 

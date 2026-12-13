@@ -39,12 +39,18 @@ brief's description of the report, not from the live script.
        - signoff: `pending Hank Hood` passes; `countersigned by Hank Hood, t45u` is a WARN (an id in a
          file is a claim a person checks in chat); any other value FAILs
   L07  every OWASP LLM id carries a 2025 or 2026 edition (LLM06:2025; a bare LLM06 or LLM06:2023
-       fails), the same rule as framework_lint F01. Ids inside a URL are skipped
+       fails), the same rule as framework_lint F01. Ids inside a URL are skipped. Every id that
+       writes an edition uses the same one: a report that mixes editions (LLM06:2025 and
+       LLM01:2026) FAILs, naming each edition and the line of its first use. This check does not
+       decide which edition is right, only that there is one.
+
+An empty draft or an empty claims file never passes: L01, L05 and L06 (or L02 and L05) FAIL.
 
 Both files are read with the pack's shared strict reader (the packtext block below, a byte-for-byte
 copy of _tools/packtext.py). HTML comments are blanked before anything counts toward a pass: a
 heading or a citation inside a comment does not count. They stay in for checks that FAIL (a cut
-claim cited in a comment still fails L05; a bare LLM id in a comment still fails L07).
+claim cited in a comment still fails L05; a bare LLM id, or an id of another edition, in a comment
+still fails L07).
 
 It does not open the cited evidence and does not prove a hash matches a file. Tables and
 text inside code fences are ignored. Standard library only. Read-only: writes nothing except
@@ -451,16 +457,24 @@ def findings(report, claims):
         out.append(("PASS", "L06", report, "status is draft; no key, value or body line claims more"))
     out += [("WARN", "L06", report, w) for w in warns]
 
-    bad = []
-    for line in rlines:
+    bad, first = [], {}  # first: edition -> (line number, id) of its first use
+    for n, line in enumerate(rlines, 1):
         spans = [u.span() for u in URL.finditer(line)]
         for m in LLM_ID.finditer(line):
-            if m.group(2) not in EDITIONS and not any(a <= m.start() < b for a, b in spans):
+            if any(a <= m.start() < b for a, b in spans):
+                continue
+            if m.group(2) not in EDITIONS:
                 bad.append(m.group(0))
+            if m.group(2):
+                first.setdefault(m.group(2), (n, m.group(0)))
     if bad:
         out.append(("FAIL", "L07", report, "OWASP LLM id without a 2025 or 2026 edition: " + ", ".join(sorted(set(bad)))))
-    else:
-        out.append(("PASS", "L07", report, "every OWASP LLM id carries a 2025 or 2026 edition"))
+    if len(first) > 1:
+        out.append(("FAIL", "L07", report, "OWASP LLM ids mix editions: " + "; ".join(
+            f"{e} first on line {first[e][0]} ({first[e][1]})" for e in sorted(first))
+            + ". One report uses one edition."))
+    if not bad and len(first) <= 1:
+        out.append(("PASS", "L07", report, "every OWASP LLM id carries a 2025 or 2026 edition, the same in the whole report"))
     return out
 
 
@@ -566,6 +580,18 @@ def self_test():
         ("claim-id-supported-twice", fm + body, claims + dup_ok, {"L03", "L05"}),
         ("claim-id-not-c-nn", fm + body, claims + f"| c-3 | a third fact | none | REC-x | recon/x.md | {a} | V1 | supported | |\n", {"L03"}),
         ("claims-hidden-character", fm + body, claims.replace("issuer changed", "issuer" + zw + " changed"), {"L00"}),
+        # L07: one edition per report (report-skeleton.md: never mix editions in one report)
+        ("llm-ids-one-edition-is-fine", fm + body.replace("carried from the source.", "carried from the source.\n"
+                                                          "LLM01:2025 Prompt Injection, carried from the source."), claims, set()),
+        ("llm-ids-mixed-editions", fm + body.replace("carried from the source.", "carried from the source.\n"
+                                                     "LLM01:2026 Prompt Injection, carried from the source."), claims, {"L07"}),
+        ("llm-ids-mixed-in-comment", fm + body.replace("carried from the source.", "carried from the source.\n"
+                                                       "<!-- LLM01:2026 -->"), claims, {"L07"}),
+        ("llm-id-other-edition-fenced-is-fine", fm + body.replace("carried from the source.", "carried from the source.\n"
+                                                                  "```\nLLM01:2026 quoted from a source\n```"), claims, set()),
+        # H4: an empty draft or an empty claims file never passes
+        ("empty-draft", "", claims, {"L01", "L05", "L06"}),
+        ("empty-claims", fm + body, "", {"L02", "L05"}),
     ]
     tmp = Path(tempfile.mkdtemp(prefix="report-draft-lint-selftest-"))
     wrong = 0

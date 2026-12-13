@@ -20,8 +20,11 @@ confidence: ""
 classification:
 supersedes: null
 signoff: pending Hank Hood
+scope_ref:
 ---
 ```
+
+Also fill `scope_ref` (see [Fields outside the twelve](#fields-outside-the-twelve)): the scope id, or `none - <why>`. It is not one of the twelve, but a file that is not a README needs it (C7): without a filled value the lint FAILs A11.
 
 Quote any value that holds a colon, a hash sign or a leading bracket. Keep each value on its own line: older live check scripts read an empty value as the next line (R-2026-027, not approved for a fix), so never leave a field blank.
 
@@ -53,7 +56,7 @@ What `scripts/artifact_lint.py` reads (A01, A04, A05) [PROPOSED]:
 
 | Field | When | Source |
 |---|---|---|
-| `scope_ref` | every artifact that is not a README (C7). A scope record writes `scope_ref: self`. Outside any engagement: `none - <why>` [PROPOSED; the brief gives no value for that case]. | C7 and R4 in `roe-least-agency`; brief section 5, Stage 1 |
+| `scope_ref` | every artifact that is not a README (C7). A scope record writes `scope_ref: self`. Outside any engagement: `none - <why>` [PROPOSED; the brief gives no value for that case]. The lint FAILs A11 on a non-README file when no filled `scope_ref` is found in the front matter or on a visible body line (not in an HTML comment or a code fence): missing, empty, `null` or `~` in any case, or a `<placeholder>` left from a template. It WARNs on a bare `none`. | C7 and R4 in `roe-least-agency`; brief section 5, Stage 1 |
 | `roe_ref` | every engagement artifact that depends on an RoE (red-team work) | R4; brief section 5, Stage 5 |
 | `authorization` | the brief's own front matter names the Hood message that asked for the file | OBSERVED in the brief's front matter; not one of the twelve |
 | anything a type template adds | as that template says | the owning skill |
@@ -81,6 +84,6 @@ The prior hash also goes in the action log (`integrity-records`).
 ## Signoff, said plainly
 
 - New work is always `pending Hank Hood` (Hank's daily note: `pending Hood countersign`). An agent never signs off its own work (R10).
-- After Hood countersigns in chat, the one other value is `countersigned by Hank Hood, t45u`: his message id in ASCII digits and nothing more. It is written only after reading that message in chat. The id in the file is still a claim to the next reader (R3), so the lint gives it a WARN (A08).
+- After Hood countersigns in chat, the one other value is `countersigned by Hank Hood, tNNu`, where `tNNu` stands for his real message id: in ASCII digits and nothing more. Never copy an id from an example; take it from the message you read. It is written only after reading that message in chat. The id in the file is still a claim to the next reader (R3), so the lint gives it a WARN (A08).
 - Any other value FAILs A08, also one that holds a t-form id somewhere in other words ("approved by Hank Hill t1u", "self-approved, no review needed t1u"). A parent reminder id (`pt12u`) never counts.
 - Hank signing a record attests that it matches Hood's message. It does not replace Hood's approval (brief 11.2).
