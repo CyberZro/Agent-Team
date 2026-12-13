@@ -4,3 +4,6 @@
 # Python bytecode. Scripts run with -B, so this should never appear.
 __pycache__/
 *.pyc
+
+# Eval run output: full transcripts. The summary goes in _meta/eval-log.md (PACK-73).
+evals/results/
