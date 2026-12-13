@@ -142,6 +142,7 @@ Each change made under one of these answers gets its own row below when it lands
 | PACK-71 | Each skill needs an output-quality case as well as a guardrail case. Most cases tested a refusal only. | A second template, `_templates/eval-case-output-template/`. `evals/CONTEXT.md` states the two kinds and the CLI facts checked against the official page. Cases from it land with their skills. | Delete the template and the added guide text. |
 | PACK-72 | Agent-record changes the review found that go beyond Loadout rows. | Written as proposals AP-01 to AP-09 in `setup/agent-record-proposals/`, none applied. | Delete the folder. |
 | PACK-73 | Eval run output in `evals/results/` holds full transcripts. | Kept out of git (`.gitignore`); the run summary goes in `_meta/eval-log.md` when the suite runs. | Remove the line from `.gitignore`. |
+| PACK-74 | Every running bot paid for reviewer notes: long descriptions (21 of 27 over 250 characters, 11,151 in all) and provenance paragraphs, stage tags and snapshot asides in every `SKILL.md`. | Descriptions rewritten by the pack, at most 250 characters (6,358 in all); one-line provenance; stage and inline tags, the live descriptions verbatim and the removed text moved to `_meta/skill-provenance.md`; `_meta/schema.md` section 3 and the trust table in `_meta/provenance.md` changed to match. Basis: the session user's answer G0-b on 2026-12-12, which is not Hood's approval. On the box the live description is still the trigger. | `git revert` the commit; the old text is also in `_meta/skill-provenance.md`. |
 
 ## Check
 

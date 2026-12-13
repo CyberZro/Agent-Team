@@ -76,7 +76,7 @@ Home rule, one home per skill: a skill one agent runs lives in `bots/<slug>/skil
 | Field | Rule |
 |---|---|
 | `name` | **[V]** equals the folder name; lowercase letters, digits, single hyphens; at most 64 characters |
-| `description` | **[V]** what it does, then when to use it. 1 to 1024 characters, no angle brackets (S03). **[V]** it holds the trigger phrase `Use when` (or `Use before`, `after`, `for`, `to`, `if`, `on`, `while`, `during`); without one it FAILs S03. This text is the trigger. For a re-derived skill it is the live description, verbatim from the brief. |
+| `description` | **[V]** what it does, then when to use it. 1 to 1024 characters, no angle brackets (S03). **[V]** it holds the trigger phrase `Use when` (or `Use before`, `after`, `for`, `to`, `if`, `on`, `while`, `during`); without one it FAILs S03. This text is the trigger. Every description in this pack is the pack's own, at most 250 characters (PACK-74), so the 27 fit one listing budget. For a re-derived skill the live description, verbatim from the brief, is kept in [skill-provenance.md](skill-provenance.md); on the box the live one is the trigger. |
 | `metadata.version` | **[V]** string, for example `"0.1-draft"` |
 | `metadata.status` | **[V]** `draft` (re-derived) or `proposed` (new, adopted) |
 | `metadata.owner` | **[V]** the agent slug, or `shared` under `_shared/skills/` |
@@ -86,17 +86,17 @@ Home rule, one home per skill: a skill one agent runs lives in `bots/<slug>/skil
 | `metadata.upstream_repo`, `upstream_commit`, `upstream_path`, `upstream_sha256`, `library_path` | **[V]** adopted only (check S13; on any other skill they FAIL S13): `owner/repo`, the full 40-hex commit, the upstream `SKILL.md` path, its sha256, and the folder under `_library/` that holds the vendored copy. The copy's sha256 must equal `upstream_sha256`. |
 | `license` | **[V]** adopted only (on any other skill it FAILs S13), and present on an adopted skill: the upstream licence. That it matches the repo's licence in `_library/LOCK.json` is a review rule. |
 
-An adopted skill's description is at most 250 characters, warned by S13: every registered description shares one listing budget (check P06, warned above about 8000 characters in total; see [setup/install.md](../setup/install.md)).
+Any skill's description is at most 250 characters (PACK-74); on an adopted skill S13 warns: every registered description shares one listing budget (check P06, warned above about 8000 characters in total; see [setup/install.md](../setup/install.md)).
 
 All `metadata` values are strings. Quote anything that looks like a number.
 
 Body, in this order. **[V]** these `##` sections exist: When to use, Inputs, Procedure, Outputs, Check, Stop conditions.
 
 1. `# <name> - <job in about five words>` then `One job:` sentence.
-2. `> Provenance:` line. **[V]** present in the first 15 body lines. Re-derived: say which brief sections it came from, that the live body was not read, and that the live file wins. New: say it is PROPOSED and needs Hood before any bot treats it as procedure.
+2. `> Provenance:` line. **[V]** present in the first 15 body lines. One line, so a running bot does not pay for reviewer notes (PACK-74). Re-derived: say it was re-derived from the snapshot, that the live body was not read, and that the live file wins. New: say it is PROPOSED and needs Hood before any bot treats it as procedure. Both end by pointing at `_meta/skill-provenance.md`, where the brief sections, the live description and the stage tags are kept.
 3. `## When to use` triggers, then "Do not use when" with the skill to use instead.
 4. `## Inputs` bullets marked `Working (this run):` or `Reference (every run):`, each path in backticks. Pack paths are relative and must resolve. Live paths use a root from section 1. End with a `Do NOT load:` line.
-5. `## Procedure` numbered stages, each with numbered steps. Tag each stage `[OBSERVED]`, `[DECIDED <id>]` or `[PROPOSED]`. A step that is a script names its exact command. Say `Gate:` where a named owner must act.
+5. `## Procedure` numbered stages, each with numbered steps. Record each stage's tag, `[OBSERVED]`, `[DECIDED <id>]` or `[PROPOSED]`, in the skill's section of [skill-provenance.md](skill-provenance.md), not in the heading (PACK-74). A step that is a script names its exact command. Say `Gate:` where a named owner must act.
 6. `## Outputs` each artifact and the lane path it lands in.
 7. `## Check` exactly one concrete act: a script command, or a named person reading a named thing. A check that is not a person writes `check.md` beside the output, first line `pass` or `fail: <why>`.
 8. `## Stop conditions` when to stop and who to tell.

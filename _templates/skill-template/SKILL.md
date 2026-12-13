@@ -1,6 +1,6 @@
 ---
 name: {skill-name}
-description: {What it does in one sentence. Use when {the trigger: the situations, words or stages that should load this skill}.}
+description: {What it does in one sentence. Use when {the trigger: the situations, words or stages that should load this skill}. At most 250 characters in all (PACK-74).}
 metadata:
   version: "0.1-draft"
   status: proposed
@@ -13,7 +13,7 @@ metadata:
 
 One job: {one sentence}.
 
-> Provenance: new, PROPOSED on {YYYY-MM-DD}. Not in the live workspace. Needs Hood's approval before any bot treats it as procedure.
+> Provenance: new, PROPOSED. Not in the live workspace; it needs Hood's approval before any bot treats it as procedure. Reviewer notes: _meta/skill-provenance.md (not needed at run time).
 
 ## When to use
 
@@ -29,13 +29,13 @@ Do NOT load: {what this skill never needs}.
 
 ## Procedure
 
-### Stage 1 - {name} [PROPOSED]
+### Stage 1 - {name}
 
 1. If an input is missing or empty, stop and say which.
 2. {step}
 3. Gate: {who must act before the next stage, if anyone}.
 
-### Stage 2 - {name} [PROPOSED]
+### Stage 2 - {name}
 
 1. {step}
 2. Run `python3 -I -B scripts/{check}.py {arguments}`.

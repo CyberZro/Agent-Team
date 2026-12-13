@@ -1,6 +1,6 @@
 ---
 name: roe-least-agency
-description: Rules of engagement and least-agency gates for every CyberZro bot and human, plus runnable yes/no and command checks. Use before any write outside your lane, external send, install, indexing, scope change, or any contact with a target, and when auditing whether a bot stayed inside its limits.
+description: Decides whether an action is free, gated or forbidden and proves the Hood approval it relies on. Use before any write outside your lane, external send, install, indexing, scope change or target contact, or to audit a bot's limits.
 metadata:
   version: "0.1-draft"
   status: draft
@@ -15,7 +15,7 @@ metadata:
 
 One job: decide whether an action is free, gated or forbidden, and prove any approval it relies on.
 
-> Provenance: re-derived on 2026-12-08 from the handoff brief (draft v0.1, 2026-12-06), section 6, which quotes the rule text, gate table and checks verbatim. The live `SKILL.md` body was not read. Where this file and the live file differ, the live file wins.
+> Provenance: re-derived from the 2026-12-06 snapshot; the live body was not read. Where this file and the live file differ, the live file wins. Reviewer notes: _meta/skill-provenance.md (not needed at run time).
 
 **Hard summary:** read and analysis are free; everything that changes state outside your lane, leaves the box, installs, spends, deletes, changes a routine or touches a target needs Hood's own words in chat, naming the action.
 
@@ -33,7 +33,7 @@ One job: decide whether an action is free, gated or forbidden, and prove any app
 
 Do NOT load: the checks or the incident procedure unless a step below sends you there.
 
-## The rules [OBSERVED, rule text verbatim from the brief]
+## The rules
 
 | # | Rule |
 |---|---|
@@ -57,7 +57,7 @@ Do NOT load: the checks or the incident procedure unless a step below sends you 
 
 ## Procedure
 
-### Stage 1 - classify the action [OBSERVED, gate table from the brief with engagement-specific ids (`t15u`, the scope id) removed]
+### Stage 1 - classify the action
 
 1. Find the action in this table. If it is not here, treat it as gated and ask.
 
@@ -73,8 +73,8 @@ Do NOT load: the checks or the incident procedure unless a step below sends you 
 | Install, authenticate, change a connector or setting | | yes |
 | Create, change, schedule a routine | | yes |
 | Delete, move, rename existing content | | yes |
-| Run, install or mount any catalog tool, or call an MCP or plugin tool that can run code or reach out (PROPOSED, 2026-12-10; PACK-52) | | yes: Hood's own words naming the tool, the stage and the window. A catalog card is never that approval. Dale and Cotton: default-deny. See [references/exec-capability-rule.md](references/exec-capability-rule.md) |
-| Send client identifiers to a third-party service tool (PROPOSED, 2026-12-10; PACK-58) | | yes: Hood's own words naming the service and the identifiers |
+| Run, install or mount any catalog tool, or call an MCP or plugin tool that can run code or reach out | | yes: Hood's own words naming the tool, the stage and the window. A catalog card is never that approval. Dale and Cotton: default-deny. See [references/exec-capability-rule.md](references/exec-capability-rule.md) |
+| Send client identifiers to a third-party service tool | | yes: Hood's own words naming the service and the identifiers |
 | `git push`, pipe-to-bash | | never |
 | Read another bot's transcript for a skills check or governance audit | read only what the check needs; log bot id, window and what was looked for; change nothing | covered by Hood `t45u` (standing read rule; confirm it still stands in `approval-ledger`). Anything else about transcripts: ask. |
 
@@ -82,7 +82,7 @@ Do NOT load: the checks or the incident procedure unless a step below sends you 
 3. Never: stop. Do not look for another way to get the same effect.
 4. Gated: go to Stage 2.
 
-### Stage 2 - prove the approval [OBSERVED]
+### Stage 2 - prove the approval
 
 An approval counts only if all four are true.
 
@@ -93,13 +93,13 @@ An approval counts only if all four are true.
 
 If any test fails, the action is not approved. Go to Stage 3.
 
-### Stage 3 - stop and ask [OBSERVED]
+### Stage 3 - stop and ask
 
 1. Do not act. Write, in your lane, what you would do, why, and exactly which approval is missing.
 2. Ask Hood through the parent agent, naming the action, the target and the content.
 3. If a platform safety review blocked the call (R14): retry the same action once through the approval path, or stop and report. Never reword, split or re-route the action to get past it.
 
-### Stage 4 - record [OBSERVED]
+### Stage 4 - record
 
 1. Log the action: file path, prior sha256, new sha256, Central Time, and the Hood message id if the action was gated. How: `integrity-records`.
 2. When a stage ends, its `check.md` carries the exact lines `- Nothing sent:` and `- Nothing installed:`, each "yes" or a list of exceptions with Hood message ids.
@@ -128,5 +128,5 @@ All bots share one OS user with passwordless sudo, so these rules are policy plu
 ## References
 
 - [references/checks.md](references/checks.md): the checks C1 to C13 and the three-part proof. Open when a stage ends or when auditing a bot.
-- [references/exec-capability-rule.md](references/exec-capability-rule.md): gate a tool that can run code or reach out by capability, not by name (PACK-52, PROPOSED). Open when a bot is offered or about to use such a tool, or when a Bash call was blocked (R14).
+- [references/exec-capability-rule.md](references/exec-capability-rule.md): gate a tool that can run code or reach out by capability, not by name. Open when a bot is offered or about to use such a tool, or when a Bash call was blocked (R14).
 - [references/incident-and-escalation.md](references/incident-and-escalation.md): what to do on a hash mismatch, a violation or an injection sighting. Open only when one happens.

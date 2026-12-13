@@ -29,7 +29,7 @@ Built on 2026-12-08 in a Claude Code session, at the request the session's user 
 
 | Kind | Count | Trust |
 |---|---|---|
-| Re-derived skill (`metadata.origin: re-derived`) | 12 | A second reading of the brief's summary, laid out in this pack's shape. The description is the live one verbatim; rule text quoted from the brief is verbatim where marked. Everything else is reconstruction. **On the box, the live `SKILL.md` is the skill.** `_tools/pin_check.py` tells you whether the live file is still the one the brief described. |
+| Re-derived skill (`metadata.origin: re-derived`) | 12 | A second reading of the brief's summary, laid out in this pack's shape. The description is the pack's own, at most 250 characters (PACK-74); the live one, verbatim, and each stage's tag are in [skill-provenance.md](skill-provenance.md). Rule text quoted from the brief is verbatim where marked. Everything else is reconstruction. **On the box, the live `SKILL.md` is the skill.** `_tools/pin_check.py` tells you whether the live file is still the one the brief described. |
 | New skill (`metadata.origin: new`) | 15 | A proposal. It codifies rules the brief states, plus steps tagged PROPOSED. Not approved by anyone. |
 | Agent record for a roster bot | 6 | Lane, limits and state come from the brief's roster. Tools, model and ceiling are this pack's proposals. |
 | Agent record for Kahn and Boomhauer | 2 | Proposed agents. Not on the roster. |
