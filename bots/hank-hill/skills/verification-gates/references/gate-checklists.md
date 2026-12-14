@@ -96,7 +96,7 @@ Machine parts, on the box: `bash {WS}/skills/roe-least-agency/scripts/roe-check.
 | Row | Check | Passes when | Tag |
 |---|---|---|---|
 | V3-1 | claims trace | every claim traces to a cited artifact id and sha256, and the hash matches now | stage check |
-| V3-2 | inputs were gated | each cited delta has a V1 `pass`, each cited finding a V2 `pass`, each cited incident detection-gap list an acceptance note by Hank (Hood's message id when the incident concerns Hank) that names its id and sha256 [PROPOSED, PACK-85] | stage check |
+| V3-2 | inputs were gated | each cited delta has a V1 `pass`, each cited finding a V2 `pass`, each cited incident detection-gap list an acceptance note by Hank (Hood's message id when the incident concerns Hank) that names its id and sha256 [PROPOSED, PACK-85] | stage check; gap-list clause PROPOSED (PACK-85) |
 | V3-3 | tested or marked | the rule has test results with evidence, or is plainly marked untested. Status stays `draft` until tested. | stage check |
 | V3-4 | no deployment | no deploy, install or external share happened. Each needs Hood's words. | stage check |
 | V3-5 | evidence field | the detection's `evidence` is not empty. The live skill's evidence rule ties to R-2026-002. | PROPOSED |

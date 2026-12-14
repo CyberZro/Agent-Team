@@ -48,11 +48,11 @@ Hosts: <the hosts the scope record names, copied exactly>
 
 ## New
 
-- <one observable fact> | evidence: <file> sha256 <64 hex> | confidence: <low | medium | high> | hosting: <cloud | cdn | saas | self-hosted | unknown> | asn: <ASnnnnn | unknown>
+- <one observable fact> | evidence: <file> sha256 <64 hex> | confidence: <low | medium | high> | hosting: <cloud | cdn | saas | self-hosted | unknown> | asn: <ASnnnnn | unknown>  (hosting and asn: [PROPOSED], rule 6)
 
 ## Changed
 
-- <what it was> -> <what it is> | evidence: <file> sha256 <64 hex> | confidence: <low | medium | high> | hosting: <cloud | cdn | saas | self-hosted | unknown> | asn: <ASnnnnn | unknown>
+- <what it was> -> <what it is> | evidence: <file> sha256 <64 hex> | confidence: <low | medium | high> | hosting: <cloud | cdn | saas | self-hosted | unknown> | asn: <ASnnnnn | unknown>  (hosting and asn: [PROPOSED], rule 6)
 
 ## Removed
 

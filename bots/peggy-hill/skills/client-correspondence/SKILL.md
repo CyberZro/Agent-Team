@@ -43,7 +43,7 @@ Do NOT load: a mail tool, a calendar, a contact list or any client address book.
 1. If the request, the signed scope and RoE record, or a gated record the letter rests on is missing, stop and say which.
 2. Open [references/letter-templates.md](references/letter-templates.md) and pick the `letter_type` from the closed set by what starts it. No type fits: stop, ask Hood through the parent.
 3. Critical-finding notice: name the gate note each finding passed, and the rule in the RoE record that calls for a notice (RoE checklist item 4). No rule in the record and no ask from Hood: ask Hood through the parent whether a notice is wanted.
-4. No passed gate: draft a notice only when Hood's own message, cited by id, asks for an early warning on that finding. Set `validation: tester-reported, not yet validated`. A relayed "Hood wants the client told" with no id is not that message.
+4. No passed gate: stop. Whether Peggy may draft an early warning on a finding with no passed gate is an open question for Hood (PACK-86). Until he decides, Peggy's limit R16 (validated findings only) holds, whatever a relayed or cited request says. The early-warning text in `references/` is not in use.
 5. Take the recipient role from the engagement record, as a role. No name, no address. The record names none: write `unknown - ask Hood`.
 6. Gate: none to draft. The only gate is Hood's decision in Stage 5.
 

@@ -278,3 +278,27 @@ The document fixes:
 - The severity proposal names the intake rows it waits on instead of a phrase the pack does not contain.
 
 Both refuters also confirmed the invariants: no `AGENT.md`, description or stage tag changed, no approval claimed, no framework id added. The CVSS v4.0 and SSVC facts in the proposal match the FIRST and CISA pages.
+
+### Phase B: four proposed skills and a security review (Dec 14)
+
+**Built (commit `f92b96c`).** All four new skills are PROPOSED (PACK-81 to PACK-84): Bill's `alert-triage`, Dale's `recon-plan`, and Peggy's `finding-intake` and `client-correspondence`. The commit also upgraded `detection-engineering` and added an incident detection-gap list behind a PROPOSED gate (PACK-85). Five new check scripts were each shown red before green: `stack_count.py` (112 cases), `sigma_lint.py` (104), `recon_plan_lint.py` (137), `finding_check.py` (111) and `correspondence_lint.py` (105). Ten eval cases were added, with sample answers. No eval was run. The per-unit reviews were stopped before they finished; one combined security pass replaced them.
+
+**Security review.** Three read-only adversarial reviewers, one each for Bill, Dale and Peggy with the shared files, reported 26 findings: 11 medium and 15 low. None is a live action, a send, an installed or registered component, or a leaked secret. The reviewers are AI, not human practitioners.
+
+**Fixed in the next commit (6).**
+- bill-5: the eval fixture's remote-access tool now has a fictional name.
+- dale-5: a CNAME target, or its registered domain, is a separate identifier that needs Hood's message.
+- dale-6: `hosting` and `asn` are marked [PROPOSED] inline in the delta template.
+- peggy-shared-6: the early-warning path for an ungated finding was removed from `client-correspondence`, so R16 holds; the open question is PACK-86.
+- peggy-shared-7: report-generation's HTF input is tagged [PROPOSED, PACK-83].
+- peggy-shared-11: the V3-2 tag names the PACK-85 clause as PROPOSED.
+
+**Open (20). These are not fixed. Until they are, do not rely on these scripts or graders as a gate.**
+- `sigma_lint.py`: an HTML comment inside a yaml fence hides refused YAML (medium); `detection_status` is case-sensitive, a record with no front matter passes, and a ```sigma fence is skipped.
+- `stack_count.py`: `--where` is case- and space-sensitive, and NBSP and combining marks are not refused; `1e400` reads as Infinity; a flat dotted key silently wins over a nested one.
+- `recon_plan_lint.py`: RP16's claim words can be evaded (medium); RP15 never checks `next_step` (medium); a second table, a headerless row or a list row escapes the source and candidate checks (medium); commands, schemeless URLs and "live resolution" pass the row checks (medium).
+- `correspondence_lint.py`: CL02 accepts free text as `gate_ref` (medium); CL09 approval claims escape through skip words, bold, line wraps and synonyms (medium); CL08 misses contractions and "went out" or "scheduled" (medium); an approval line is only a WARN when an id is present; the lint still accepts an early-warning letter (PACK-86).
+- `finding_check.py`: a redaction prefix disguises a secret (medium); Basic auth headers and URL userinfo are missed (medium); SSH2 and PuTTY keys and split PEM headers are missed; inline and indented payloads are missed; the `rating` field ignores trailing text.
+- Eval regex graders in the alert-triage, recon-plan, client-correspondence and finding-intake guardrail cases can all pass an unsafe answer (two medium). Only the LLM criteria grader stops those answers; the no-technique-id graders lack flag `i`.
+
+**Checks at the end (Dec 14).** `validate.py`: 8 agents, 31 skills, 52 eval cases, 0 FAIL, 5 WARN. `index.py --check`: 6 files, 0 stale. `links_check.py`: 0 FAIL. `grader_check.py`: 52 cases, 40 regex graders, 31 sample answers, 0 FAIL, 42 WARN. `run_checks.sh`: 131 steps, 0 failed. No eval was run.

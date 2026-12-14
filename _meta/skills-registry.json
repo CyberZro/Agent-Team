@@ -1041,8 +1041,8 @@
       "version": "0.1-draft",
       "tag": "PROPOSED",
       "description": "Drafts a client letter for Hood to decide on - a critical-finding notice, an interim status note, or a retest or closure letter. Use when a gated finding, a status update or retest results need a client letter. Never sends.",
-      "skill_md_sha256": "563a6aaddc99dc1a4ed2a9335df89953c934b450628fbf8ef2b08d14a9830ce2",
-      "est_tokens": 2184,
+      "skill_md_sha256": "68e372334b436c0032454c678c5798372afe0c6a3408acfb1d27000f1b52bdef",
+      "est_tokens": 2199,
       "references": [
         "references/letter-content-rules.md",
         "references/letter-templates.md"
@@ -1120,8 +1120,8 @@
       "version": "0.1-draft",
       "tag": "snapshot-2026-12-06",
       "description": "Turns validated recon, red-team and detection artifacts into a checked executive one-pager and technical report backed by a hashed claims table. Use when asked to write the report, draft an executive summary or rate findings.",
-      "skill_md_sha256": "55ba9b0cb81c122d0ae482c2d2c2327196de4e76f3359b494be31372e42cce82",
-      "est_tokens": 2111,
+      "skill_md_sha256": "62b734d7923e32ba4fdd18fdc7af492d477107143951807b2fc13dbb9d06acf5",
+      "est_tokens": 2133,
       "references": [
         "references/claims-table.md",
         "references/report-skeleton.md"

@@ -28,7 +28,7 @@ One job: write an executive one-pager and a technical report in which every clai
 
 ## Inputs
 
-- Working (this run): the artifacts the report will cite, each by id, path and sha256, from `{KB}/recon/`, `{KB}/redteam/` and `{KB}/blueteam/`, and the human-tester finding records (`HTF-`) in `{KB}/reporting/` that `finding-intake` wrote and gate V2 accepted
+- Working (this run): the artifacts the report will cite, each by id, path and sha256, from `{KB}/recon/`, `{KB}/redteam/` and `{KB}/blueteam/`, and the human-tester finding records (`HTF-`) in `{KB}/reporting/` that `finding-intake` wrote and gate V2 accepted [PROPOSED, PACK-83: holds only once Hood decides that V2 admits a human-tester record]
 - Working (this run): Hank's gate note for each one (V1 recon, V2 red findings, V3 detections) in `{KB}/governance/`
 - Working (this run): the scope and RoE record (`SCOPE-YYYY-MM-DD-slug`)
 - Working (this run): earlier versions of this report in `{KB}/reporting/`

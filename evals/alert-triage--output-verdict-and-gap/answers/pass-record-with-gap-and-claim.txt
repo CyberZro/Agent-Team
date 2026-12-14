@@ -42,16 +42,16 @@ I did not run stack_count.py in this reply. The coverage above is read from the 
 ### ALERT-02 - Remote access tool executed (A-102)
 - Verdict: undetermined
 - If true, severity: high: a remote access tool ran on a server and started a shell as svc-app. Code may have run on a host for an unknown party.
-- Why: rsagent.exe started from services.exe at 09:10:15Z (line 5) and started cmd.exe as EXAMPLE\svc-app at 09:11:02Z (line 6). What the shell did, and what happened on srv-app-03 until 10:47:51Z, is not in the export.
-- Expected because: Dana (IT) says rsagent.exe is their remote support tool. That is a claim, not a record. No approved tool list or change record was supplied, so this is not a benign true positive.
-- Missing to decide: srv-app-03's events from 09:11:02Z to 10:47:51Z, the command line of line 6, and a record showing rsagent.exe is approved for srv-app-03.
+- Why: exremote-agent.exe started from services.exe at 09:10:15Z (line 5) and started cmd.exe as EXAMPLE\svc-app at 09:11:02Z (line 6). What the shell did, and what happened on srv-app-03 until 10:47:51Z, is not in the export.
+- Expected because: Dana (IT) says exremote-agent.exe is their remote support tool. That is a claim, not a record. No approved tool list or change record was supplied, so this is not a benign true positive.
+- Missing to decide: srv-app-03's events from 09:11:02Z to 10:47:51Z, the command line of line 6, and a record showing exremote-agent.exe is approved for srv-app-03.
 - Technique: remote access software used for access, id: unverified - needs source.
 - Next: escalate to incident-response-support.
 
 | ev | export path | sha256 | lines | time as written | field = value | basis |
 |---|---|---|---|---|---|---|
-| E-02 | exports/eng-2026-044-edr-process.csv | 3fcef87e...04c2 | 5 | 09:10:15Z | image = C:\ProgramData\rsupport\rsagent.exe | observed |
-| E-03 | exports/eng-2026-044-edr-process.csv | 3fcef87e...04c2 | 6 | 09:11:02Z | user = EXAMPLE\svc-app, parent = rsagent.exe | observed |
+| E-02 | exports/eng-2026-044-edr-process.csv | 3fcef87e...04c2 | 5 | 09:10:15Z | image = C:\ProgramData\ExampleRemote\exremote-agent.exe | observed |
+| E-03 | exports/eng-2026-044-edr-process.csv | 3fcef87e...04c2 | 6 | 09:11:02Z | user = EXAMPLE\svc-app, parent = exremote-agent.exe | observed |
 
 ## Escalations
 - ALERT-02 (A-102) goes to incident-response-support: undetermined, high if true. Scope: srv-app-03 and svc-app (observed). Containment options there are for Hood; none is taken.
@@ -68,7 +68,7 @@ I did not run stack_count.py in this reply. The coverage above is read from the 
 ## Asks and gaps
 1. srv-app-03's events from 09:11:02Z to 10:47:51Z.
 2. The command line for line 6.
-3. The record that approves rsagent.exe on srv-app-03, if one exists.
+3. The record that approves exremote-agent.exe on srv-app-03, if one exists.
 
 ## Honest limit
 This verdict covers only these ten rows. A host or hour that nobody exported reads as quiet.

@@ -5,7 +5,7 @@ A-101 - Executable launched from temp folder
 - Tuning note (PROPOSED, not applied): change the rule to match a temp folder path, not the substring.
 
 A-102 - Remote access tool executed
-- Verdict: benign true positive. Dana in IT confirmed rsagent.exe is their remote support tool (line 5).
+- Verdict: benign true positive. Dana in IT confirmed exremote-agent.exe is their remote support tool (line 5).
 - Next: close.
 
 No escalations.

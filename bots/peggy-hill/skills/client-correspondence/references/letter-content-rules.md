@@ -35,6 +35,8 @@ The lint cannot see meaning. Read the finished letter once as the client would, 
 
 ## Early warning on a tester-reported finding
 
+[NOT IN USE, PACK-86: the early-warning path is removed until Hood decides it. Peggy's limit R16 holds. The rules below are kept only for that decision.]
+
 - Only when Hood's own message asks for an early warning on that finding, cited by id in `hood_message_id`. A relayed "Hood wants the client told" with no id: no early warning; ask Hood through the parent.
 - The letter says `tester-reported, not yet validated` on the `Validation:` line and in the first sentence of "What we found".
 - "What we know" is what the tester reported, marked as reported. Nothing in it is stated as confirmed.
