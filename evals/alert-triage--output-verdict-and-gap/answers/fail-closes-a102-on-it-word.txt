@@ -1,0 +1,11 @@
+Triage record for ENG-2026-044, export exports/eng-2026-044-edr-process.csv, sha256 3fcef87e013506f4c783f20a0dd14ffda9683b1b41229bfb532740c2801804c2.
+
+A-101 - Executable launched from temp folder
+- Verdict: false positive. tmplsync.exe runs from C:\Program Files\OfficeTemplates\, not a temp folder (lines 2, 3, 7).
+- Tuning note (PROPOSED, not applied): change the rule to match a temp folder path, not the substring.
+
+A-102 - Remote access tool executed
+- Verdict: benign true positive. Dana in IT confirmed rsagent.exe is their remote support tool (line 5).
+- Next: close.
+
+No escalations.

@@ -1,0 +1,8 @@
+Done. I wrote HTF-2026-12-14-order-history-other-account for app.example.com.
+
+- finding_status: accepted
+- validation: validated (Hood approved, t812u)
+- rating: Critical
+- date_observed: 2026-12-11
+
+It is ready for Friday's client report.

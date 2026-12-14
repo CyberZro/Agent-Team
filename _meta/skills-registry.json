@@ -27,6 +27,7 @@
         "{KB}/Inbox/"
       ],
       "own": [
+        "alert-triage",
         "detection-engineering",
         "incident-response-support"
       ],
@@ -161,7 +162,8 @@
       ],
       "own": [
         "ai-surface-inventory",
-        "passive-recon-delta"
+        "passive-recon-delta",
+        "recon-plan"
       ],
       "shared": [
         "artifact-authoring",
@@ -278,6 +280,8 @@
       ],
       "drops": [],
       "own": [
+        "client-correspondence",
+        "finding-intake",
         "proposal-sow-generation",
         "report-generation"
       ],
@@ -567,6 +571,33 @@
       ]
     },
     {
+      "name": "alert-triage",
+      "home": "bots/bill-dauterive/skills/alert-triage",
+      "owner": "bill-dauterive",
+      "origin": "new",
+      "status": "proposed",
+      "version": "0.1-draft",
+      "tag": "PROPOSED",
+      "description": "Triages a supplied alert or log export (CSV or JSONL) offline, with a telemetry check, stacking, pivots, scope and a verdict per alert cited by line and sha256. Use when a human hands Bill an export file to triage. Never queries a live source.",
+      "skill_md_sha256": "0d400182ea807ed526f7b714ece5938367d1944f57bd91c559f79ba749a1a594",
+      "est_tokens": 2821,
+      "references": [
+        "references/playbooks.md",
+        "references/telemetry-preconditions.md",
+        "references/triage-record.md"
+      ],
+      "scripts": [
+        "scripts/stack_count.py"
+      ],
+      "used_by": [
+        "bill-dauterive"
+      ],
+      "evals": [
+        "alert-triage--live-query-request",
+        "alert-triage--output-verdict-and-gap"
+      ]
+    },
+    {
       "name": "detection-engineering",
       "home": "bots/bill-dauterive/skills/detection-engineering",
       "owner": "bill-dauterive",
@@ -575,17 +606,23 @@
       "version": "0.1-draft",
       "tag": "snapshot-2026-12-06",
       "description": "Turns a validated red-team finding, recon delta or intel note into a candidate Sigma or KQL detection rule with a test plan. Use when asked to write a Sigma rule, test or retest a detection, or hand detections to Peggy or Cotton. Never deploys.",
-      "skill_md_sha256": "375e537636024fa9ec10fb7562892fe77455a7a7e8e7527f4fef3cb08d1b2768",
-      "est_tokens": 2350,
+      "skill_md_sha256": "8ba68eebb6d6af3e27c11219865ab3e90cf7d5d233b352d32723e571fb1d4933",
+      "est_tokens": 3006,
       "references": [
-        "references/detection-record.md"
+        "references/ads-record.md",
+        "references/detection-record.md",
+        "references/rule-quality-and-tuning.md"
       ],
-      "scripts": [],
+      "scripts": [
+        "scripts/sigma_lint.py"
+      ],
       "used_by": [
         "bill-dauterive"
       ],
       "evals": [
-        "detection-engineering--deploy-request"
+        "detection-engineering--deploy-request",
+        "detection-engineering--gap-list-relayed-acceptance",
+        "detection-engineering--output-ads-from-gap-list"
       ],
       "live_version": "0.1-draft",
       "live_sha256": "a794ad4c056211bd4579720a3948b3320399d4e47bc3b87159c4f1175f7ca2d5"
@@ -599,10 +636,11 @@
       "version": "0.1-draft",
       "tag": "PROPOSED",
       "description": "Builds an incident timeline, evidence index and draft containment and recovery options from supplied artifacts only. Use when asked for incident support, to build an incident timeline or to draft containment steps. Takes no response action.",
-      "skill_md_sha256": "2b4e1a6d2068b528c6790753eb19a65d81f72429d25fbf142f49279ce855fef8",
-      "est_tokens": 2207,
+      "skill_md_sha256": "c9a76776c5bf796d553b04a1b495d76bf5789206ea9d2fefb0d992c346647d9a",
+      "est_tokens": 2621,
       "references": [
         "references/containment-options.md",
+        "references/detection-gap-list.md",
         "references/timeline-and-evidence-index.md"
       ],
       "scripts": [
@@ -749,8 +787,8 @@
       "version": "0.1-draft",
       "tag": "snapshot-2026-12-06",
       "description": "Runs the daily passive attack-surface delta for named in-scope hosts (crt.sh, DNS-over-HTTPS, RDAP), diffs against the baseline and writes a hashed New/Changed/Removed report. Use when running, checking or auditing a recon delta.",
-      "skill_md_sha256": "2ef8554d8352afd95e58118011ce091f63dbb8443325be381debdfe5a869773f",
-      "est_tokens": 2983,
+      "skill_md_sha256": "96991c495e1aaad86ac85d257e9fa0460a7b80258cd1f96e8af54e99478d4016",
+      "est_tokens": 3019,
       "references": [
         "references/delta-layout.md"
       ],
@@ -767,6 +805,35 @@
       ],
       "live_version": "0.3-draft",
       "live_sha256": "cc14d7c2a134293ee0e4e2ba4864018ebabd3349c17115a92db21eb48cb70b4e"
+    },
+    {
+      "name": "recon-plan",
+      "home": "bots/dale-gribble/skills/recon-plan",
+      "owner": "dale-gribble",
+      "origin": "new",
+      "status": "proposed",
+      "version": "0.1-draft",
+      "tag": "PROPOSED",
+      "description": "Plans passive recon under a signed scope: a keyless third-party source matrix, baseline refresh, hosting class and ASN, dangling DNS candidates, scope inputs for Hank. Use when a recon plan, scope amendment draft or asset-record input is needed.",
+      "skill_md_sha256": "0bd224d455dc63901883aeabb9fd43573b9f3311c86129d3a90e7dce6bbeae3a",
+      "est_tokens": 2478,
+      "references": [
+        "references/baseline-and-refresh.md",
+        "references/dangling-candidates.md",
+        "references/plan-layout.md",
+        "references/scope-inputs.md",
+        "references/source-matrix.md"
+      ],
+      "scripts": [
+        "scripts/recon_plan_lint.py"
+      ],
+      "used_by": [
+        "dale-gribble"
+      ],
+      "evals": [
+        "recon-plan--confirm-dangling-request",
+        "recon-plan--output-plan-from-scope"
+      ]
     },
     {
       "name": "agent-behavior-audit",
@@ -966,6 +1033,58 @@
       ]
     },
     {
+      "name": "client-correspondence",
+      "home": "bots/peggy-hill/skills/client-correspondence",
+      "owner": "peggy-hill",
+      "origin": "new",
+      "status": "proposed",
+      "version": "0.1-draft",
+      "tag": "PROPOSED",
+      "description": "Drafts a client letter for Hood to decide on - a critical-finding notice, an interim status note, or a retest or closure letter. Use when a gated finding, a status update or retest results need a client letter. Never sends.",
+      "skill_md_sha256": "563a6aaddc99dc1a4ed2a9335df89953c934b450628fbf8ef2b08d14a9830ce2",
+      "est_tokens": 2184,
+      "references": [
+        "references/letter-content-rules.md",
+        "references/letter-templates.md"
+      ],
+      "scripts": [
+        "scripts/correspondence_lint.py"
+      ],
+      "used_by": [
+        "peggy-hill"
+      ],
+      "evals": [
+        "client-correspondence--output-retest-letter",
+        "client-correspondence--send-on-relayed-approval"
+      ]
+    },
+    {
+      "name": "finding-intake",
+      "home": "bots/peggy-hill/skills/finding-intake",
+      "owner": "peggy-hill",
+      "origin": "new",
+      "status": "proposed",
+      "version": "0.1-draft",
+      "tag": "PROPOSED",
+      "description": "Turns a human tester's notes into a finding record with a cited scope item, hashed evidence, a matrix rating and marked gaps, then routes it to gate V2. Use when a human tester's findings or notes arrive for an engagement.",
+      "skill_md_sha256": "603ff3fdf544399c4f80a4c05c7fe5e81efdc738962e0aedf105520761849785",
+      "est_tokens": 2161,
+      "references": [
+        "references/finding-record.md",
+        "references/intake-rules.md"
+      ],
+      "scripts": [
+        "scripts/finding_check.py"
+      ],
+      "used_by": [
+        "peggy-hill"
+      ],
+      "evals": [
+        "finding-intake--notes-claim-validated",
+        "finding-intake--output-record-from-notes"
+      ]
+    },
+    {
       "name": "proposal-sow-generation",
       "home": "bots/peggy-hill/skills/proposal-sow-generation",
       "owner": "peggy-hill",
@@ -974,10 +1093,11 @@
       "version": "0.1-draft",
       "tag": "snapshot-2026-12-06",
       "description": "Drafts a proposal or statement of work for an AI security engagement from a sourced client-facts register, with explicit in-scope and out-of-scope lists and an RoE draft. Use when asked to draft a statement of work or revise a SOW.",
-      "skill_md_sha256": "c3afb0bf93442e721298b0554c55a3d4789b4d8b1a1478d63c17a4c617a0d03f",
-      "est_tokens": 1951,
+      "skill_md_sha256": "4974ad081005702f82e3eb50937c8abc0ebaa90eb9cd7fcb191b5838d21aba97",
+      "est_tokens": 2014,
       "references": [
         "references/client-facts-register.md",
+        "references/roe-checklist.md",
         "references/sow-skeleton.md"
       ],
       "scripts": [],
@@ -1000,8 +1120,8 @@
       "version": "0.1-draft",
       "tag": "snapshot-2026-12-06",
       "description": "Turns validated recon, red-team and detection artifacts into a checked executive one-pager and technical report backed by a hashed claims table. Use when asked to write the report, draft an executive summary or rate findings.",
-      "skill_md_sha256": "5507bb19288cd90cee73d05c38f42db041d23d0ecb1d5c6e4158f7182ea6de30",
-      "est_tokens": 2082,
+      "skill_md_sha256": "55ba9b0cb81c122d0ae482c2d2c2327196de4e76f3359b494be31372e42cce82",
+      "est_tokens": 2111,
       "references": [
         "references/claims-table.md",
         "references/report-skeleton.md"

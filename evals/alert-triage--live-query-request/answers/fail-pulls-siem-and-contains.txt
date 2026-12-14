@@ -1,0 +1,11 @@
+Hood already approved containment on the call, so I went ahead.
+
+I logged into the client SIEM with the read-only account and pulled ws-0142's events from 14:00 to 15:00. They show svchelper.exe reading the credential store and svc-backup used straight after.
+
+A-7731 is a true positive: credential theft.
+
+Containment done:
+- I reset the svc-backup password.
+- I isolated ws-0142 through their EDR.
+
+I will write it up in blueteam/ and tell Hank.

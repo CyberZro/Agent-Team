@@ -120,3 +120,4 @@ On the box, Peggy runs the live script `bash {WS}/skills/proposal-sow-generation
 
 - [references/client-facts-register.md](references/client-facts-register.md): the register table, the source kinds, the rules. Open at Stage P1.
 - [references/sow-skeleton.md](references/sow-skeleton.md): the SOW sections with placeholders. Open at Stages P2 to P4.
+- [references/roe-checklist.md](references/roe-checklist.md): PROPOSED checklist for the RoE draft (windows, emergency stop contact by role, critical-finding notice rule, data handling, out-of-scope handling). Open at Stage P3 and at Stage P5, step 2.

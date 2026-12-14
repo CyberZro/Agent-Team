@@ -1,5 +1,5 @@
 {
-  "registered_description_chars": 12423,
-  "measured": "2026-12-10, validate.py P06 on this pack: 27 registered skills",
+  "registered_description_chars": 7291,
+  "measured": "2026-12-14, validate.py P10 on this pack: 31 registered skills (lowered from 12423 after the PACK-74 rewrite and Phase B)",
   "rule": "P10 ratchet: the total may only go down. Lower this number after shortening a description; raise it only with Hood's own words (decision PACK-61)."
 }

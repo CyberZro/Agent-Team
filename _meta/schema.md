@@ -181,6 +181,11 @@ Each script's docstring holds the full text of its rules. This table only says w
 | G00 to G17 | [verdict_lint.py](../bots/hank-hill/skills/verification-gates/scripts/verdict_lint.py) | its docstring, and `references/verdict-template.md` |
 | D00 to D11 | [delta_lint.py](../bots/dale-gribble/skills/passive-recon-delta/scripts/delta_lint.py) | its docstring, and `references/delta-layout.md` |
 | I00 to I14 | [inventory_lint.py](../bots/dale-gribble/skills/ai-surface-inventory/scripts/inventory_lint.py) | its docstring, and `references/inventory-template.md` |
+| SC00 to SC11 | [stack_count.py](../bots/bill-dauterive/skills/alert-triage/scripts/stack_count.py) | its docstring |
+| SG00 to SG12 | [sigma_lint.py](../bots/bill-dauterive/skills/detection-engineering/scripts/sigma_lint.py) | its docstring |
+| RP00 to RP23 | [recon_plan_lint.py](../bots/dale-gribble/skills/recon-plan/scripts/recon_plan_lint.py) | its docstring, and `references/plan-layout.md` |
+| CL00 to CL13 | [correspondence_lint.py](../bots/peggy-hill/skills/client-correspondence/scripts/correspondence_lint.py) | its docstring, and `references/letter-content-rules.md` |
+| FI00 to FI12 | [finding_check.py](../bots/peggy-hill/skills/finding-intake/scripts/finding_check.py) | its docstring, and `references/finding-record.md` |
 | T00 to T07 | [asi_coverage_check.py](../bots/cotton-hill/skills/agentic-threat-model/scripts/asi_coverage_check.py) | its docstring, and `references/threat-model-template.md` |
 | B00 to B07 | [briefing_lint.py](../bots/bobby/skills/ops-status-briefing/scripts/briefing_lint.py) | its docstring |
 | X00 to X02 | [check_template.py](../_templates/skill-template/scripts/check_template.py) | its docstring (a template: copy, then rename the ids) |

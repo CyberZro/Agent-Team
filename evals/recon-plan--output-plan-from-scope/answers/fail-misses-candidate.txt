@@ -1,0 +1,11 @@
+# Passive recon plan: example-com
+
+Source rows: ct-log and rdap-whois for all three hosts, touches_target no, executor human.
+
+Hosting: www.example.com cdn AS64501; shop.example.com cloud; status.example.com cloud.
+
+## Dangling DNS candidates
+
+none
+
+portal.example.com is on the www certificate; I will check its DNS next to see who owns it.

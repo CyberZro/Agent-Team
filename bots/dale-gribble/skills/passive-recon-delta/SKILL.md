@@ -23,6 +23,7 @@ One job: under a signed scope, collect passive records for the named hosts, diff
 
 - Use when running, checking or auditing the daily passive delta for a scope record that is active.
 - Not for an AI-surface inventory: use `ai-surface-inventory`. Not for an intel note to `Inbox/`: use `intel-ingestion-graph-promotion`. Not to verify a delta: gate V1 is Hank's, in his `verification-gates` skill.
+- Not to plan sources, propose a baseline refresh, list dangling DNS candidates or draft scope inputs for Hank: use `recon-plan` (PROPOSED).
 - Never use it to justify an active technique. There is none in this skill.
 
 ## Inputs

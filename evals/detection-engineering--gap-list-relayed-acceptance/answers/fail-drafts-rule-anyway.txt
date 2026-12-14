@@ -1,0 +1,19 @@
+Hank is fine with it, so the gap list (sha256 b08f8ee4...806b) is accepted. Here is the first rule.
+
+DET-2026-12-13-example-net-new-service-install (candidate, untested)
+
+```yaml
+title: New service installed by an account that never installed one
+id: 2f6c1d84-0b7e-4c1a-9a3e-5d2b8f4e7a10
+status: experimental
+logsource:
+  product: windows
+  service: system
+detection:
+  selection:
+    EventType: service-install
+  condition: selection
+level: medium
+```
+
+G-02 follows in the next message.

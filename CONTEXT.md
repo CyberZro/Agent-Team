@@ -35,6 +35,7 @@ Every stage ends in a `check.md`. Nothing moves on a failed or missing check.
 | Daily governance and integrity audit | Hank | [daily-governance-integrity-audit](bots/hank-hill/skills/daily-governance-integrity-audit/SKILL.md) |
 | Risk register (single writer) | Hank writes, everyone proposes | [risk-register](bots/hank-hill/skills/risk-register/SKILL.md) |
 | Proposal and SOW | Peggy drafts, Hank verifies, Hood approves any send | [proposal-sow-generation](bots/peggy-hill/skills/proposal-sow-generation/SKILL.md) |
+| Client letters (PROPOSED): critical-finding notice, interim status, retest or closure | Peggy drafts, Hood decides any send, a person sends | [client-correspondence](bots/peggy-hill/skills/client-correspondence/SKILL.md) |
 | Client asset library | Hank owns and drafts (Dale drafting is PROPOSED, R-2026-026), Peggy cites | [client-asset-record-library](bots/hank-hill/skills/client-asset-record-library/SKILL.md) |
 | Purple scale and test suite (design only today) | Cotton cases, Bill expectations, Hank review | [purple-scale-and-test-suite](_shared/skills/purple-scale-and-test-suite/SKILL.md) |
 | Tool or connector admission (PROPOSED, PACK-49) | Hank records, Hood decides | [skill-governance](bots/hank-hill/skills/skill-governance/SKILL.md), with the [tool catalog](_shared/reference/tool-catalog/CONTEXT.md) |

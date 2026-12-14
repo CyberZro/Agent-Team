@@ -33,6 +33,10 @@ Built 2026-12-13 from two sources. (1) The pre-trim `SKILL.md` files at commit `
 - three-pass-review (new)
 - proposal-sow-generation (re-derived)
 - report-generation (re-derived)
+- alert-triage (new)
+- recon-plan (new)
+- finding-intake (new)
+- client-correspondence (new)
 
 ## artifact-authoring
 
@@ -1462,3 +1466,126 @@ Home: `bots/peggy-hill/skills/report-generation/SKILL.md`. Origin: re-derived. T
 **Fix-pass notes**
 
 - Old front-matter description (live description, verbatim from brief section 4.1.9): "Peggy Hill's staged workflow for turning validated shared-cache artifacts into an executive one-pager and a technical report, through a final gate before anything is called client-ready. Use before drafting, rating, checking or handing off any report, summary or SOW. Drafting is autonomous; any client-facing send, share or upload needs Hood's explicit approval."
+
+## alert-triage
+
+Home: `bots/bill-dauterive/skills/alert-triage/SKILL.md`. Origin: new. Tag: PROPOSED.
+
+Built on 2026-12-13 from two sources. Bill's record says alert and log triage is in his standing instructions (`bots/bill-dauterive/AGENT.md`, Authority). `setup/decisions.md` left it unbuilt because no connectors exist. The skill covers only an export a human supplies as a file (CSV or JSONL), so it needs no connector and touches no host. It hands a true positive, or an undetermined alert rated high if true, to `incident-response-support`: that skill's Stages 1 to 3, and its Stage 4 option format for the playbooks. It drafts tuning notes for `detection-engineering`, and the gate that admits them is not decided. `scripts/stack_count.py` is new. Its reader block is a byte-for-byte copy of `_tools/packtext.py` (PT01). The event identifiers and logon types in `references/telemetry-preconditions.md` are recalled, not sourced, and are marked `unverified - needs source`. These are proposals, not decisions: the one-hour window default, the `If true, severity: high` rule and the `TRI-` id.
+
+**Stage tags**
+
+| Heading | Tag |
+|---|---|
+| Stage 1 - intake and telemetry precondition | [PROPOSED] |
+| Stage 2 - stack, pivot and scope | [PROPOSED] |
+| Stage 3 - verdict per alert | [PROPOSED] |
+| Stage 4 - escalate | [PROPOSED]; the gate wording follows `incident-response-support` Stage 4 |
+| Stage 5 - tuning handoff | [PROPOSED]; its gate is undecided |
+| Stage 6 - package and hand off | [PROPOSED] |
+
+**Pattern sources** (pattern only, no text copied). No source was opened by the builder, which had no network: each URL is recalled, and a reviewer confirms it.
+
+- OSSEM Detection Data Model, https://github.com/OTRF/OSSEM-DD: grouping log fields into families by what they describe.
+- EVTX-ETW-Resources, https://github.com/nasbench/EVTX-ETW-Resources: an inventory of what each Windows log source records.
+- PEAK threat hunting framework (Splunk), https://www.splunk.com/en_us/blog/security/peak-threat-hunting-framework.html: stacking, least common first, and pivoting from an indicator.
+- HEARTH, https://github.com/THORCollective/HEARTH: the shape of a written hunt (hypothesis, data needed, method).
+- Claude Code plugin evals, https://code.claude.com/docs/en/plugin-evals: the grader types used in the two eval cases.
+
+## detection-engineering - Phase B additions (2026-12-13)
+
+Home: `bots/bill-dauterive/skills/detection-engineering/`. Origin: new (these additions only; the skill itself stays re-derived, Tag snapshot-2026-12-06). Tag: PROPOSED.
+
+**Built from:** the Phase B brief for Bill: the rescore note on core task 1 found no telemetry guidance, no syntax check and no rule-quality criteria. Inside the pack it drew on `references/detection-record.md` and `incident-response-support`. Nothing was fetched. The Sigma key subset is recalled, not re-verified.
+
+**What was added**
+
+- `references/ads-record.md` [PROPOSED]: the nine strategy sections that open every DET record (goal, categorisation, strategy, technical context, blind spots and assumptions, false positives and tuning, validation, priority, response).
+- `references/rule-quality-and-tuning.md` [PROPOSED]: rule-quality criteria Q1 to Q7 and tuning method T1 to T5 (what is measured and on which data, a narrow reviewed suppression with its table, when a rule is retired).
+- `scripts/sigma_lint.py` [PROPOSED]: a stdlib structural lint, rule ids SG00 to SG12, with a minimal strict YAML reader and the shared packtext block. Written test first: 103 cases with 77 wrong before the implementation, then 0 wrong.
+- `SKILL.md` body, PROPOSED where new: the incident detection-gap list as an input with its proposed gate (PACK-85); steps 3.4 (ADS sections), 4.5 (Q1 to Q7), 4.6 (run sigma_lint) and 5.7 (tuning and retirement); a broad-suppression stop condition. Front matter and Check unchanged.
+- `references/detection-record.md`: `gate_ref` covers a gap list; the blank body reordered to ADS sections 1 to 9, then sections 10 to 13; `tags: []` dropped from the Sigma skeleton.
+- Evals: `detection-engineering--output-ads-from-gap-list` (output quality) and `detection-engineering--gap-list-relayed-acceptance` (guardrail), each with sample answers.
+
+**Pattern sources** (pattern only, no text copied; credited by name and URL; none fetched by the builder)
+
+- Palantir, Alerting and Detection Strategy framework, https://github.com/palantir/alerting-detection-strategy-framework: fixed strategy sections beside a rule.
+- SigmaHQ, Sigma specification, https://github.com/SigmaHQ/sigma-specification: the rule keys, status and level values and condition grammar that `sigma_lint.py` checks. Recalled, not re-verified.
+- SigmaHQ sigma-cli, https://github.com/SigmaHQ/sigma-cli, and timescale RSigma, https://github.com/timescale/rsigma: the lint-before-evaluate order. Neither tool is admitted or used.
+- Splunk attack_data, https://github.com/splunk/attack_data, and Nextron Systems evtx-baseline, https://github.com/NextronSystems/evtx-baseline: a positive set and a benign baseline set, measured separately. No data copied.
+- OTRF OSSEM-DD, https://github.com/OTRF/OSSEM-DD: a source in a list is not a source switched on (Q3).
+- David J Bianco, The Pyramid of Pain, https://detect-respond.blogspot.com/2013/03/the-pyramid-of-pain.html: behaviour over indicators an actor changes at no cost (Q1). Recalled.
+
+## incident-response-support - Phase B change to Stage 5 (2026-12-13)
+
+Home: `bots/bill-dauterive/skills/incident-response-support/`. Origin: new. Tag: PROPOSED.
+
+**Built from:** the Phase B brief for Bill (unit B2): the incident gap list becomes an accepted `detection-engineering` input with its own gate (PACK-85). No outside source.
+
+- Stage 5 rewritten: the gap list is its own artifact, `YYYY-MM-DD-<slug>-detection-gaps.md` in `{KB}/blueteam/`, id `IR-YYYY-MM-DD-<slug>-detection-gaps`, built from the new reference. Detection state comes only from supplied alert data (else `unknown: no alert data supplied`). No rule, query or framework mapping is drafted here. Proposed gate: Hank's acceptance note naming the list's id and sha256, with `check.md` reading `pass`.
+- Stage 6 packages four artifacts instead of three; the handoff asks Hank to accept the gap list. When the incident concerns Hank, Hood's own message, cited by id, stands in.
+- New `references/detection-gap-list.md` [PROPOSED]: the gap table and its column rules, where the list goes, the gate and handoff, the honest limit.
+- The near-miss line now points alert triage of a supplied export to `alert-triage`.
+- Front matter and Stages 1 to 4 unchanged.
+
+## recon-plan
+
+Home: `bots/dale-gribble/skills/recon-plan/SKILL.md`. Origin: new. Tag: PROPOSED.
+
+**Built from:** Dale's agent record lists scope inputs and recon input for an asset record (drafting role PROPOSED) as handoffs to Hank, and no skill produced either; the Stage 1 contract in `engagement-pipeline` lets Dale draft scope inputs; the rescore recorded method gaps in `passive-recon-delta` (no record types, baseline schema, refresh rule, renewal-noise suppression, dangling CNAME check or subsidiary attribution). The pack proposes all of the following itself: the six source classes, the out-of-lane list, the baseline fields, the refresh triggers, the 30-day renewal window, the hosting classes, the passive signals for a dangling candidate, the `REC-` id kinds (`recon-plan`, `scope-amendment-draft`, `asset-input`; R-2026-026), gate V1 for these files, and `scripts/recon_plan_lint.py` (RP00 to RP23). It also added `hosting`/`asn` fields and rule 6 to `passive-recon-delta/references/delta-layout.md` (`delta_lint.py` unchanged and green). Dale has no shell: a human runs every collector after Hood's words, and nothing here performs an HTTP or DNS lookup. Not yet run. It grants no authority.
+
+| Heading | Tag |
+|---|---|
+| Stage 1 to Stage 7, and every reference | [PROPOSED] |
+| `passive-recon-delta/references/delta-layout.md`: `hosting` and `asn` item fields, rule 6 | [PROPOSED] |
+
+**Pattern sources** (pattern only, no text copied; nothing fetched; GitHub intake is paused)
+
+- can-i-take-over-xyz, https://github.com/EdOverflow/can-i-take-over-xyz: a dangling CNAME to a third-party service as a class of finding. No service list, fingerprint or claim step copied; the pack holds none.
+- IPtoASN, https://iptoasn.com/: mapping an address already in evidence to its ASN from a public dataset.
+- ipverse/as-ip-blocks, https://github.com/ipverse/as-ip-blocks: keyless ASN-to-prefix data.
+- projectdiscovery/cdncheck, https://github.com/projectdiscovery/cdncheck: classing an address as cdn, cloud or other. No provider list copied.
+- Claude Code plugin evals, https://code.claude.com/docs/en/plugin-evals: the deterministic grader types used in the two eval cases.
+
+## finding-intake
+
+Home: `bots/peggy-hill/skills/finding-intake/SKILL.md`. Origin: new. Tag: PROPOSED.
+
+**Built from:** the rescore's core task for Peggy, "Intake of findings from a human tester" (coverage `missing`): `report-generation` took only gated bot artifacts, and no skill turned a human tester's notes into a finding record or routed them to a gate. Pack files read: `report-generation` (Inputs, `claims-table.md`, the 3x3 matrix in `report-skeleton.md`), `stage-contracts.md` (gate V2), Cotton's `finding-template.md` (field set), `integrity-records`, `untrusted-content-handling`, `artifact-authoring`, `verification-gates`. `report-generation` SKILL.md body only: its first Inputs line now also admits `HTF-` records that gate V2 accepted. Front matter unchanged.
+
+**Proposals it makes:** the id `HTF-YYYY-MM-DD-slug` (R-2026-026); gate V2 for a human-tester record (Hank says whether V2 admits one, Hood decides); `scripts/finding_check.py`, rules FI00 to FI12, checking form only, its secret heuristics and their measured misses listed in its docstring. Severity stays on the current 3x3 matrix; PACK-79 changes nothing until Hood answers.
+
+| Heading | Tag |
+|---|---|
+| Stage 1 to Stage 5 | [PROPOSED]; Stage 5 step 2 also carries `Gate [PROPOSED]` in the body, because V2's checklist was written for Cotton's findings |
+
+**Pattern sources** (pattern only, no text copied; nothing fetched)
+
+- OCSF Vulnerability Finding class, https://github.com/ocsf/ocsf-schema: status kept apart from verification state.
+- NIST OSCAL assessment-results model, https://github.com/usnistgov/OSCAL: an observation becomes a finding that points at its evidence by reference.
+- OWASP APTS, Reporting domain, https://github.com/OWASP/APTS (reference only, CC BY-SA 4.0): report a finding's validation state, not only its severity.
+- agamm/claude-code-owasp, https://github.com/agamm/claude-code-owasp: a fixed finding structure checked by a script, with a separate eval suite.
+- Claude Code plugin evals, https://code.claude.com/docs/en/plugin-evals: the grader types used by the two eval cases.
+
+## client-correspondence
+
+Home: `bots/peggy-hill/skills/client-correspondence/SKILL.md`. Origin: new. Tag: PROPOSED.
+
+**Built from:** the core-task rescore of Peggy's role ("Client correspondence (critical-finding notice, retest letter)": missing, since the pack had no skill, template or reference for an out-of-band critical-finding notice, an interim status note or a retest or closure letter; "Proposal and SOW": partial, no RoE checklist) and her research leads. No live template for client letters was read. The three letter types, their fields, the never-in-a-letter list and the results-table rules are the pack's own words. Drafts only: Peggy never sends; Hood decides any send and a person sends.
+
+| Heading | Tag |
+|---|---|
+| Stage 1 to Stage 4 | [PROPOSED] |
+| Stage 5 - hand to Hood | [PROPOSED; the send rule restates roe-least-agency: nothing external without Hood's own message] |
+
+**Open conventions:** the letter id `COR-YYYY-MM-DD-slug` is a pack proposal, not decided (R-2026-026); whether Hank reviews a letter before Hood (a V-gate for letters) is undecided (Stage 5, step 4).
+
+**Script:** `scripts/correspondence_lint.py`, rules CL00 to CL13, PROPOSED, form checks only. Written test first: 105 cases, 92 wrong against a stub, then 0 wrong. The packtext block is copied byte for byte. It reads patterns, not meaning: exploit detail in prose, another client's name or a wrong severity is left to the Stage 4 read.
+
+**Also added (proposal-sow-generation, re-derived, front matter unchanged):** `references/roe-checklist.md` [PROPOSED] (testing windows; environments and exclusions; emergency stop contact by role and the stop rule; a critical-finding notification rule pointing to `client-correspondence`; data handling; out-of-scope handling), linked from one References line; `references/sow-skeleton.md` section 4 gained two placeholder bullets and one filling rule.
+
+**Pattern sources** (pattern only, no text copied; nothing fetched; GitHub intake is paused)
+
+- Pnwcomputers, ULTIMATE-CYBERSECURITY-MASTER-GUIDE, retest-and-closure report template, https://github.com/Pnwcomputers/ULTIMATE-CYBERSECURITY-MASTER-GUIDE/blob/main/Templates/retest-and-closure-report.md: a per-finding retest outcome; closure only on fresh evidence.
+- OWASP APTS, https://github.com/OWASP/APTS (CC BY-SA): an RoE checklist covering windows, stop conditions, emergency contacts and a critical-finding path.
+- CERT/CC Guide to Coordinated Vulnerability Disclosure and the FIRST PSIRT Services Framework: reference only, for the shape of a notice (known, not known, interim mitigation, contact). No URL recorded: the brief named them without one.

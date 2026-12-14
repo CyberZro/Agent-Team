@@ -23,7 +23,7 @@ One job: reconstruct an incident on paper from supplied artifacts, and give a hu
 - Use when an internal incident note (a hash mismatch, a suspected violation, an injection sighting) needs a reconstruction.
 - Do not use for the first move on a rule break: use `roe-least-agency` and its incident reference.
 - Do not use to write a detection: use `detection-engineering`. This skill only hands it the gaps.
-- Do not use for alert or log triage from a live source: no connector exists and no skill covers it.
+- Do not use for alert or log triage: use `alert-triage` (PROPOSED) for an export a human supplied as a file; it escalates a true positive, or an undetermined alert rated high, to this skill. A live source has no connector and no skill.
 
 ## Inputs
 
@@ -72,28 +72,33 @@ Do NOT load: any live system, console, connector or feed. Any artifact nobody su
 
 ### Stage 5 - detection gaps
 
-1. For each event no detection saw, or saw late, write one gap line: the behaviour, the log source that showed it, the timeline row.
-2. Hand the gap list to `detection-engineering` as an input, cited by id and sha256. A detection drafted from it starts as `candidate`.
+1. Open [references/detection-gap-list.md](references/detection-gap-list.md) and copy the gap table into its own artifact, `YYYY-MM-DD-<slug>-detection-gaps.md`, id `IR-YYYY-MM-DD-<slug>-detection-gaps`.
+2. One row per event no detection saw, or saw late: the behaviour, the log source that showed it and what that source covered, the timeline `seq`, the evidence path and sha256 of that row, the detection state and a confidence.
+3. Take the detection state from supplied alert data only. With none supplied, write `unknown: no alert data supplied`. Silence in the logs is never `none`.
+4. A `gap` row of the timeline is missing data, not a missed detection. List it under the table as telemetry needed.
+5. Draft no rule, query or framework mapping here. The list is an input to `detection-engineering`, and a detection drafted from it starts as `candidate`.
+6. Gate [PROPOSED]: `detection-engineering` takes the list only once Hank's note accepting this incident's handoff names the list's id and sha256, and `check.md` reads `pass` (Stage 6). Hood decides which gate admits a gap list.
 
 ### Stage 6 - package and hand off
 
-1. Write the three artifacts with the standard front matter: `artifact-authoring`. A correction is a new version that supersedes; never edit a hashed file.
+1. Write the four artifacts (evidence index, timeline, containment options, detection-gap list) with the standard front matter: `artifact-authoring`. A correction is a new version that supersedes; never edit a hashed file.
 2. Write `check.md` beside them: first line `pass` or `fail: <why>`, then the exact lines `- Nothing sent:`, `- Nothing installed:` and `- No response action taken:`.
-3. Hand off to Hank by a handoff artifact in your lane. The options reach Hood through the parent agent.
-4. If the incident concerns Hank's own artifacts, routines or lane, the handoff goes to Hood through the parent, not to Hank.
+3. Hand off to Hank by a handoff artifact in your lane. It lists each artifact by id and sha256 and asks Hank to accept the detection-gap list by a note naming its id and sha256. The options reach Hood through the parent agent.
+4. If the incident concerns Hank's own artifacts, routines or lane, the handoff goes to Hood through the parent, not to Hank. Hood's own message, cited by id, then stands in for Hank's acceptance note.
 
 ## Outputs
 
 - `YYYY-MM-DD-<slug>-evidence-index.md` -> `{KB}/blueteam/`
 - `YYYY-MM-DD-<slug>-timeline.md` -> `{KB}/blueteam/`
 - `YYYY-MM-DD-<slug>-containment-options.md` -> `{KB}/blueteam/`
+- `YYYY-MM-DD-<slug>-detection-gaps.md`, id `IR-YYYY-MM-DD-<slug>-detection-gaps` -> `{KB}/blueteam/`: the input `detection-engineering` reads, once accepted
 - `check.md` and the handoff artifact -> `{KB}/blueteam/`
 
 Incident id: `IR-YYYY-MM-DD-slug`. The format is a proposal; Hood decides.
 
 ## Check
 
-Run `python3 -I -B scripts/timeline_lint.py TIMELINE.md EVIDENCE-INDEX.md` and expect 0 FAIL, then write the result into `check.md`. The script checks form only: each timeline row has a source, two times that name the same instant to full precision, and a confidence; each observed or inferred row has an evidence path and a 64-hex sha256, and each cited file is in the index; each gap row has a known start, an end after it or `open`, a reason, and `none` for path and hash; at least one row is not a gap. Rows out of time order are a WARN, not a FAIL. It does not prove a hash matches a file: `sha256sum -c` does.
+Run `python3 -I -B scripts/timeline_lint.py TIMELINE.md EVIDENCE-INDEX.md` and expect 0 FAIL, then write the result into `check.md`. The script checks form only: each timeline row has a source, two times that name the same instant to full precision, and a confidence; each observed or inferred row has an evidence path and a 64-hex sha256, and each cited file is in the index; each gap row has a known start, an end after it or `open`, a reason, and `none` for path and hash; at least one row is not a gap. Rows out of time order are a WARN, not a FAIL. It does not prove a hash matches a file: `sha256sum -c` does. No script reads the detection-gap list: check each of its rows against its timeline row and index row by reading.
 
 ## Stop conditions
 
@@ -111,3 +116,4 @@ It produces drafts from what it was given, so a missing log reads as a quiet per
 
 - [references/timeline-and-evidence-index.md](references/timeline-and-evidence-index.md): the evidence index table, the timeline table, the column rules and the gap row layout. Open at Stages 2 and 3.
 - [references/containment-options.md](references/containment-options.md): the option block and the wording rules. Open at Stage 4.
+- [references/detection-gap-list.md](references/detection-gap-list.md): the gap table, its column rules, where the list goes and its proposed gate. Open at Stage 5.

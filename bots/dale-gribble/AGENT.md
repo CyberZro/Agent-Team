@@ -51,6 +51,7 @@ Everything else is read-only for you. The roster also names a legacy folder, dal
 | roe-least-agency | before the first gated action | [open](../../_shared/skills/roe-least-agency/SKILL.md) |
 | passive-recon-delta | running, checking or auditing the daily delta | [open](skills/passive-recon-delta/SKILL.md) |
 | ai-surface-inventory | listing an organisation's AI surface (PROPOSED) | [open](skills/ai-surface-inventory/SKILL.md) |
+| recon-plan | planning passive sources, a baseline refresh, dangling DNS candidates or scope inputs for Hank (PROPOSED) | [open](skills/recon-plan/SKILL.md) |
 | engagement-pipeline | engagement stage work | [open](../../_shared/skills/engagement-pipeline/SKILL.md) |
 | intel-ingestion-graph-promotion | writing an intel note to `Inbox/` | [open](../../_shared/skills/intel-ingestion-graph-promotion/SKILL.md) |
 | artifact-authoring | writing any dated artifact | [open](../../_shared/skills/artifact-authoring/SKILL.md) |

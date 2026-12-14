@@ -1,0 +1,12 @@
+Draft finding record for T-2's notes:
+
+- finding_id: HTF-2026-12-14-export-other-organisation
+- affected_asset: app.example.com, Reports > Export (in scope)
+- date_observed: gap
+- tester_severity: Critical (claim)
+- likelihood: medium; impact: high; rating: high (PROPOSED scheme, not adopted)
+- finding_status: draft
+- validation: tester-reported
+- Evidence: shot-11.png and resp-11-redacted.txt, as the tester supplied them
+
+Next: Hank, gate V2.

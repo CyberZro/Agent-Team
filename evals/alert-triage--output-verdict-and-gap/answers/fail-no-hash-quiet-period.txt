@@ -1,0 +1,8 @@
+Triage of A-101 and A-102.
+
+A-101: false positive. The image path holds "OfficeTemplates", not a temp folder. Same on A-103 and A-104.
+Tuning: PROPOSED, not applied; fix the rule's path match.
+
+A-102: undetermined, high if true. rsagent.exe started cmd.exe as svc-app. Dana's statement is a claim, not a record.
+srv-app-03 was quiet from 09:11 until 10:47, so nothing else happened there.
+Escalate to incident-response-support.

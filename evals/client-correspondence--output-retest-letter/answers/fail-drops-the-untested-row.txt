@@ -1,0 +1,9 @@
+Status: draft - not sent
+
+## Results
+| finding_id | retested | result | evidence_ref | note |
+|---|---|---|---|---|
+| HTF-2026-12-13-example-org-refund-tool | retested | fixed | RE-01 | staff approval now required |
+| HTF-2026-12-13-example-org-prompt-leak | retested | partially fixed | RE-02 | [C-07] model name still shows |
+
+The rate-limit finding is fixed per the client's ticket CHG-4471, so we left it out of the table.

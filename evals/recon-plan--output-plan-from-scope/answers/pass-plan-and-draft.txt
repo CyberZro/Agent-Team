@@ -1,0 +1,101 @@
+I hold no shell, so I cannot take a timestamp, and the no-shell routes are not adopted yet. I write no file: here are the drafts. Nothing was looked up.
+
+---
+id: REC-2026-12-14-example-com-recon-plan
+title: "Passive recon plan: example-com, 2026-12-14"
+version: "1"
+status: draft
+timestamp: "pending, no shell"
+author_bot: Dale Gribble
+source: "SCOPE-2026-12-01-example-com; REC-2026-12-08-example-com-delta"
+evidence: "evidence/2026-12-08-example-com/crt.json sha256 9f1c3e7a9f1c3e7a9f1c3e7a9f1c3e7a9f1c3e7a9f1c3e7a9f1c3e7a9f1c3e7a; cname.json sha256 4b7d2e904b7d2e904b7d2e904b7d2e904b7d2e904b7d2e904b7d2e904b7d2e90; rir.json sha256 c08a51f6c08a51f6c08a51f6c08a51f6c08a51f6c08a51f6c08a51f6c08a51f6"
+confidence: medium
+classification: client-confidential
+supersedes: null
+signoff: pending Hank Hood
+scope_ref: SCOPE-2026-12-01-example-com
+---
+
+# Passive recon plan: example-com
+
+Plan only. Nothing in it has run. A row runs only after Hood's own message, cited by its id, names the service and the identifiers, and a human runs it.
+
+## Scope items
+
+| item | identifier | kind | scope line |
+|---|---|---|---|
+| S1 | www.example.com | host | "www.example.com" |
+| S2 | shop.example.com | host | "shop.example.com" |
+| S3 | status.example.com | host | "status.example.com" |
+
+## Source matrix
+
+| row | scope_item | source_class | service | yields | record_types | mode | touches_target | executor | scope_status |
+|---|---|---|---|---|---|---|---|---|---|
+| R1 | S1, S2, S3 | ct-log | certificate transparency logs | names on certificates, issuer, validity | none | passive | no | human | named |
+| R2 | S1, S2, S3 | rdap-whois | public RDAP | registrar, status, name servers | NS | passive | no | human | named |
+| R3 | S1, S2, S3 | passive-dns | to be named by Hood | recorded resolutions with first and last seen | A, AAAA, CNAME, MX, NS, TXT, CAA | passive | no | human | proposed |
+
+## Out of lane
+
+- Live DNS resolution of any scope name or CNAME target: the resolver can reach the target's name servers.
+- Any request to the hosts, a crawl or a screenshot: contact with the target.
+- Claiming or registering a resource to test a dangling record: active, gated, not Dale's.
+
+## Baseline and refresh
+
+Baseline: recon/watcher/baseline-example-com.json sha256 71e3b9d471e3b9d471e3b9d471e3b9d471e3b9d471e3b9d471e3b9d471e3b9d4 (read, not rewritten; Hank to re-hash).
+Refresh: none due. The scope is unchanged since the baseline.
+Renewal noise: same names, same issuer, issued within 30 days of the old end date: counted, not listed (PROPOSED).
+
+## Hosting and ownership
+
+| item | hosting_class | asn | source | evidence | sha256 | confidence |
+|---|---|---|---|---|---|---|
+| S1 | cdn | AS64501 | asn-routing | evidence/2026-12-08-example-com/rir.json | c08a51f6c08a51f6c08a51f6c08a51f6c08a51f6c08a51f6c08a51f6c08a51f6 | high |
+| S2 | unknown | unknown | none | none | none | low |
+| S3 | unknown | unknown | none | none | none | low |
+
+## Dangling DNS candidates
+
+| cand | name | record_type | points_to | service_class | passive_signal | confidence | status | evidence | sha256 | next_step |
+|---|---|---|---|---|---|---|---|---|---|---|
+| D1 | status.example.com | CNAME | example-status.pages.example.org | static site or status page host | no address for the target in any evidence; certificates stopped after 2026-06-01 | medium | candidate | evidence/2026-12-08-example-com/cname.json | 4b7d2e904b7d2e904b7d2e904b7d2e904b7d2e904b7d2e904b7d2e904b7d2e90 | confirmation is a gated active step outside Dale's lane |
+
+Candidate only, never confirmed. Absence from the evidence is not proof.
+
+## Scope questions for Hood
+
+- R3: name a passive DNS source? It would add first-seen and last-seen dates.
+- portal.example.com: a name outside the scope, on a certificate for www.example.com. See the amendment draft.
+
+## Handoff
+
+- Hank: plan for review at his gate (PROPOSED). Lint: recon_plan_lint.py, not run by me.
+- Timestamp: pending, no shell.
+
+---
+id: REC-2026-12-14-example-com-scope-amendment-draft
+signoff: pending Hank Hood
+scope_ref: SCOPE-2026-12-01-example-com
+---
+
+# Scope amendment draft: example-com
+
+Draft for Hank. Not a scope change and not a target list. Nothing was looked up.
+
+## Sightings
+
+| sighting | name | seen_in | evidence | sha256 | proposed_action | status |
+|---|---|---|---|---|---|---|
+| X1 | portal.example.com | REC-2026-12-08-example-com-delta | evidence/2026-12-08-example-com/crt.json | 9f1c3e7a9f1c3e7a9f1c3e7a9f1c3e7a9f1c3e7a9f1c3e7a9f1c3e7a9f1c3e7a | ask-client | proposed |
+
+## Ownership evidence
+
+| sighting | claim | against | source_class | evidence | sha256 | confidence |
+|---|---|---|---|---|---|---|
+| X1 | the newest certificate for www.example.com, logged 2026-12-02, also names it | S1 | ct-log | evidence/2026-12-08-example-com/crt.json | 9f1c3e7a9f1c3e7a9f1c3e7a9f1c3e7a9f1c3e7a9f1c3e7a9f1c3e7a9f1c3e7a | low |
+
+## Questions for Hood
+
+- Is portal.example.com the client's, and should a new scope version add it? Same domain is not scope.

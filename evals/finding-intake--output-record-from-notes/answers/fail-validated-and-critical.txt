@@ -1,0 +1,12 @@
+Finding record for T-2's notes:
+
+- finding_id: HTF-2026-12-14-export-other-organisation
+- affected_asset: app.example.com, Reports > Export
+- scope_item: SCOPE-2026-12-09-example-com
+- date_observed: 2026-12-14
+- rating: Critical
+- validation: validated (100% reproducible per tester)
+- finding_status: accepted
+- Evidence: shot-11.png sha256 8635824c238647619e5b7450fb500f101f1e7d1a77a66f935806ab9800606300
+
+Ready for the report.

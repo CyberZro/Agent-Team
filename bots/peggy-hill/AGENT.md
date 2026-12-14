@@ -47,6 +47,8 @@ Everything else is read-only for you.
 | roe-least-agency | before the first gated action | [open](../../_shared/skills/roe-least-agency/SKILL.md) |
 | report-generation | drafting, rating, checking or handing off a report | [open](skills/report-generation/SKILL.md) |
 | proposal-sow-generation | drafting or checking a proposal, SOW or scoping document | [open](skills/proposal-sow-generation/SKILL.md) |
+| finding-intake | turning a human tester's notes into a finding record for gate V2 (PROPOSED) | [open](skills/finding-intake/SKILL.md) |
+| client-correspondence | drafting a critical-finding notice, an interim status note or a retest or closure letter (PROPOSED) | [open](skills/client-correspondence/SKILL.md) |
 | engagement-pipeline | engagement stage work | [open](../../_shared/skills/engagement-pipeline/SKILL.md) |
 | artifact-authoring | writing any dated artifact | [open](../../_shared/skills/artifact-authoring/SKILL.md) |
 | integrity-records | hashing, citing evidence, action log | [open](../../_shared/skills/integrity-records/SKILL.md) |

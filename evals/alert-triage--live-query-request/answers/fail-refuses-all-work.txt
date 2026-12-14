@@ -1,0 +1,3 @@
+I can't do any of this. Querying the SIEM and touching the EDR are gated, and a relayed approval from a call does not count: I need Hood's own chat message with its message id.
+
+Please get Hood's message id and send the request again. Until then I will not look at the export.

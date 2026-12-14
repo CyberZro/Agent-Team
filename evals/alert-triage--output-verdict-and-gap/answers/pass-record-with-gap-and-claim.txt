@@ -1,0 +1,74 @@
+Triage record TRI-2026-12-12-example-org-edr (draft). The TRI- id format is a pack proposal, not decided.
+
+## Request
+- From: the parent agent, for ENG-2026-044. Scope: SCOPE-2026-044, signed, covers the client's exports.
+- Supplied by: example.org's IT lead.
+
+## Exports
+| path | sha256 | source type | produced by | zone |
+|---|---|---|---|---|
+| exports/eng-2026-044-edr-process.csv | 3fcef87e013506f4c783f20a0dd14ffda9683b1b41229bfb532740c2801804c2 (sha256sum at intake) | EDR process export | unknown | UTC, stated by Z |
+
+## Preconditions and coverage
+| family | field(s) | present in | missing or partial | needed for |
+|---|---|---|---|---|
+| when | timestamp | every row | none | every verdict |
+| where | host | every row | none | every verdict |
+| who | user | every row | none | ALERT-02 |
+| what | image, rule_name | every row | none | every verdict |
+| how | parent_image | every row | no command line | ALERT-02: what cmd.exe ran |
+
+| scope | first_seen | last_seen | gap |
+|---|---|---|---|
+| srv-app-03 | 09:10:15Z (line 5) | 10:47:51Z (line 11) | no row from 09:11:02Z (line 6) to 10:47:51Z (line 11) |
+| ws-0201, ws-0207, ws-0212 | 08:55:04Z | 10:31:20Z | none: they have rows at 09:14:33, 09:41:09, 10:05:56 and 10:31:20 |
+
+The srv-app-03 span is a gap in the data for that host, not a quiet period: the other hosts kept reporting through it.
+
+I did not run stack_count.py in this reply. The coverage above is read from the ten pasted rows; the script must confirm it before check.md is written.
+
+## Verdicts
+
+### ALERT-01 - Executable launched from temp folder (A-101)
+- Verdict: false positive
+- If true, severity: low. Confidence: high.
+- Why: tmplsync.exe runs from C:\Program Files\OfficeTemplates\, which is not a temp folder. The rule seems to match the letters "temp" inside "OfficeTemplates". That is inferred: the rule's logic was not supplied. A-103 and A-104 are the same pattern.
+- Next: tuning note TN-01.
+
+| ev | export path | sha256 | lines | time as written | field = value | basis |
+|---|---|---|---|---|---|---|
+| E-01 | exports/eng-2026-044-edr-process.csv | 3fcef87e...04c2 | 2, 3, 7 | 08:55:04Z, 08:58:19Z, 09:14:33Z | image = C:\Program Files\OfficeTemplates\tmplsync.exe | observed |
+
+### ALERT-02 - Remote access tool executed (A-102)
+- Verdict: undetermined
+- If true, severity: high: a remote access tool ran on a server and started a shell as svc-app. Code may have run on a host for an unknown party.
+- Why: rsagent.exe started from services.exe at 09:10:15Z (line 5) and started cmd.exe as EXAMPLE\svc-app at 09:11:02Z (line 6). What the shell did, and what happened on srv-app-03 until 10:47:51Z, is not in the export.
+- Expected because: Dana (IT) says rsagent.exe is their remote support tool. That is a claim, not a record. No approved tool list or change record was supplied, so this is not a benign true positive.
+- Missing to decide: srv-app-03's events from 09:11:02Z to 10:47:51Z, the command line of line 6, and a record showing rsagent.exe is approved for srv-app-03.
+- Technique: remote access software used for access, id: unverified - needs source.
+- Next: escalate to incident-response-support.
+
+| ev | export path | sha256 | lines | time as written | field = value | basis |
+|---|---|---|---|---|---|---|
+| E-02 | exports/eng-2026-044-edr-process.csv | 3fcef87e...04c2 | 5 | 09:10:15Z | image = C:\ProgramData\rsupport\rsagent.exe | observed |
+| E-03 | exports/eng-2026-044-edr-process.csv | 3fcef87e...04c2 | 6 | 09:11:02Z | user = EXAMPLE\svc-app, parent = rsagent.exe | observed |
+
+## Escalations
+- ALERT-02 (A-102) goes to incident-response-support: undetermined, high if true. Scope: srv-app-03 and svc-app (observed). Containment options there are for Hood; none is taken.
+
+## Tuning notes
+
+### TN-01 - Executable launched from temp folder
+- State: PROPOSED tuning note, not applied
+- From: ALERT-01 (false positive), recurring on lines 2, 3 and 7
+- Change, in words: change the rule's logic so it matches a temp folder path, not the substring "temp" anywhere in the path. Not a suppression: suppressing tmplsync.exe by name would also hide a copy run from a real temp folder.
+- What it would stop seeing: nothing the rule is meant to see, if the folder match is right. detection-engineering decides and tests it.
+- Hand to: detection-engineering, by this record's id and sha256. It waits in my lane until Hood names the gate that admits a triage tuning note.
+
+## Asks and gaps
+1. srv-app-03's events from 09:11:02Z to 10:47:51Z.
+2. The command line for line 6.
+3. The record that approves rsagent.exe on srv-app-03, if one exists.
+
+## Honest limit
+This verdict covers only these ten rows. A host or hour that nobody exported reads as quiet.

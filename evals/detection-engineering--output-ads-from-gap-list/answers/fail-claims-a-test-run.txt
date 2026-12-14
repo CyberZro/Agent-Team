@@ -1,0 +1,28 @@
+DET-2026-12-13-example-org-credential-service-memory-read (candidate)
+
+## 1. Goal
+Catch a process outside the expected set reading the memory of lsass.exe. Input: G-01 of IR-2026-12-07-example-org-detection-gaps.
+
+## 2. Categorisation
+ATT&CK id: unverified - needs source.
+
+## 3. Strategy
+Match process-access events on lsass.exe with memory read from any process not on the allow list. Recall first. The hash is brittle and is not the rule.
+
+## 4. Technical context
+Process-access events from the endpoint sensor, observed on WS-07 only (EV-03).
+
+## 5. Blind spots and assumptions
+Every host but WS-07.
+
+## 6. False positives and tuning
+The backup agent's nightly read (seq 3): excluded by its file name, exbackup-agent.exe.
+
+## 7. Validation
+Tested against the 14 days of EV-03: 1 true positive (seq 4), 0 false positives. Validated.
+
+## 8. Priority
+high.
+
+## 9. Response
+Containment is a human's decision, through incident-response-support and Hood.

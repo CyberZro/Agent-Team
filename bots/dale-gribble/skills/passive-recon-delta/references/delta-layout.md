@@ -48,11 +48,11 @@ Hosts: <the hosts the scope record names, copied exactly>
 
 ## New
 
-- <one observable fact> | evidence: <file> sha256 <64 hex> | confidence: <low | medium | high>
+- <one observable fact> | evidence: <file> sha256 <64 hex> | confidence: <low | medium | high> | hosting: <cloud | cdn | saas | self-hosted | unknown> | asn: <ASnnnnn | unknown>
 
 ## Changed
 
-- <what it was> -> <what it is> | evidence: <file> sha256 <64 hex> | confidence: <low | medium | high>
+- <what it was> -> <what it is> | evidence: <file> sha256 <64 hex> | confidence: <low | medium | high> | hosting: <cloud | cdn | saas | self-hosted | unknown> | asn: <ASnnnnn | unknown>
 
 ## Removed
 
@@ -90,6 +90,7 @@ Rules:
 3. A scan hit is quoted only inside an `UNTRUSTED` block. Format: [untrusted-block](../../../../../_shared/skills/untrusted-content-handling/references/untrusted-block.md).
 4. The delta states what was seen. It does not tell Bill or Cotton what to do, and it does not rate severity.
 5. No secrets and no personal data beyond what the public record shows and the scope allows. When in doubt, cite the evidence file and leave the value out.
+6. `hosting` and `asn` [PROPOSED, from `recon-plan`]: the hosting class and the ASN of the item's host, taken only from evidence this run already holds, as [baseline-and-refresh](../../recon-plan/references/baseline-and-refresh.md) defines them. Never a new lookup and never a guess from a name: when the evidence does not say, write `unknown`. A change of either is a Changed item of its own.
 
 ## Framework ids, as recorded in the brief
 

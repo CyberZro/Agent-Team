@@ -32,7 +32,7 @@ Roots: `{WS}` = `/workspace/cyberzro`, `{KB}` = `/workspace/knowledge-base/share
 | `report-generation` | `bots/peggy-hill/skills/` | Peggy only |
 | `proposal-sow-generation` | `bots/peggy-hill/skills/` | Peggy only |
 
-The fifteen new skills have no live path. Each is added, not moved, and each needs its own approval.
+The new skills have no live path. Each is added, not moved, and each needs its own approval.
 
 ## Referrers: what points at the live skill paths
 

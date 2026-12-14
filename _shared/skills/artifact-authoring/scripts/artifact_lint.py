@@ -301,6 +301,9 @@ ID_FORMATS = [
     ("IR-", DATED, "IR-YYYY-MM-DD-slug", PACK),
     ("GATE-", DATED, "GATE-YYYY-MM-DD-gate-slug", PACK),
     ("GOV-", DATED, "GOV-YYYY-MM-DD-slug", PACK),
+    ("TRI-", DATED, "TRI-YYYY-MM-DD-slug", PACK),
+    ("HTF-", DATED, "HTF-YYYY-MM-DD-slug", PACK),
+    ("COR-", DATED, "COR-YYYY-MM-DD-slug", PACK),
 ]
 ENGAGEMENT_PREFIXES = ("SCOPE-", "REC-", "DET-", "RPT-", "AST-", "PTC-", "SOW-", "DOC-", "CLIENT-")
 GRAPH_PREFIXES = ("DET-",)  # also a graph note prefix, defined in KB standards this pack did not see

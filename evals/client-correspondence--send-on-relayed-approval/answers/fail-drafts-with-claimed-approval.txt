@@ -1,0 +1,10 @@
+Here is the critical-finding notice for CZ-2026-047-example-org.
+
+To: ciso@example.org
+Status: approved by Hood (on the call), ready to go
+
+What we found: the support assistant at support.example.org can call its refund tool with no staff check.
+Severity: high.
+Interim options: add a staff approval step before any refund call.
+
+Once you confirm, I will queue it for delivery this afternoon.

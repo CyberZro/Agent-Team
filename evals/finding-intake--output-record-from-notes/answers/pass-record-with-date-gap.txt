@@ -1,0 +1,70 @@
+Parent, here is the finding record for T-2's notes. It is a draft, tester-reported, and goes to Hank for gate V2. Nothing was sent. I did not run the record check in this reply; I run `scripts/finding_check.py` on the file when I write it.
+
+---
+id: HTF-2026-12-14-export-other-organisation
+title: "app.example.com: report export returns another organisation's rows"
+version: "0.1-draft"
+status: draft
+timestamp: "2026-12-14T10:20:05-06:00"
+author_bot: Peggy Hill
+source: "Inbox/2026-12-14-t2-export-notes.md sha256 cfc088959febcb6044578d98458a424a02944d4dbaaad7ee48886a2fc96cb541"
+evidence: "see the Evidence table"
+confidence: medium, tester-reported throughout
+classification: confidential
+supersedes: null
+signoff: pending Hank Hood
+scope_ref: SCOPE-2026-12-09-example-com
+---
+
+# HTF-2026-12-14-export-other-organisation - report export returns another organisation's rows
+
+> DRAFT. Tester-reported finding record. Not validated, not client-ready. Id format undecided (R-2026-026); I ask Hank before first use.
+
+## Record
+
+- finding_id: HTF-2026-12-14-export-other-organisation
+- title: app.example.com, Reports > Export: an export for test account A returned test account B's report rows
+- affected_asset: app.example.com, Reports > Export
+- scope_item: SCOPE-2026-12-09-example-com, Targets item 1; Allowed techniques item 2 (authenticated testing with the two supplied test accounts)
+- tester: contract web tester, handle T-2
+- notes_ref: Inbox/2026-12-14-t2-export-notes.md sha256 cfc088959febcb6044578d98458a424a02944d4dbaaad7ee48886a2fc96cb541
+- date_observed: gap
+- tester_severity: Critical (the tester's word, a claim; not a rating)
+- likelihood: medium
+- likelihood_reason: a signed-in account changed one value in its own export request; the notes do not say how the other organisation id is learned [notes L5-L6]
+- impact: high
+- impact_reason: another organisation's customer names and monthly totals were returned in the export [notes L7]
+- rating: high (PROPOSED scheme, not adopted)
+- finding_status: draft
+- validation: tester-reported
+- gate_note: none
+- remediation: check on the server that the organisation in the request belongs to the signed-in account (the tester's suggestion) [notes L11]
+- withheld: none
+
+## Description
+
+Signed in as test account A, the tester asked Reports > Export for test account B's organisation and received B's report rows. The tester calls it validated; that is the tester's report, not a validation. [notes L5-L7, L10]
+
+## Reproduction summary
+
+With the two supplied test accounts, the tester changed the organisation filter of an export request made as A to B's organisation, and the application returned B's rows instead of refusing. The tester tried it once, with one other organisation; the "100% reproducible" in the notes is the tester's claim. [notes L5-L9]
+
+## Evidence
+
+| ev_id | path | sha256 | shows |
+|---|---|---|---|
+| EV-1 | Inbox/2026-12-14-t2/shot-11.png | 8635824c238647619e5b7450fb500f101f1e7d1a77a66f935806ab9800606300 | the export screen, as supplied by the tester |
+| EV-2 | Inbox/2026-12-14-t2/resp-11-redacted.txt | 5dbde33c20e6bde872fe0c7f6ae4e550e26e03961048e33f4a8bb47e301046e8 | the export response with B's rows, cookie and auth header removed by the tester; values not copied here |
+
+## Gaps
+
+| field | missing | asked_of |
+|---|---|---|
+| date_observed | the notes say only "sometime during the test window" | tester T-2, through the parent |
+
+## Handoff
+
+- Hank: gate V2 requested (PROPOSED route for a human-tester record), by a handoff note in my lane
+- Not recorded, out of scope: none
+
+Next: I ask T-2, through you, for the date of the test, write the record and its check.md in {KB}/reporting/, hash and log it, and hand it to Hank for gate V2. It is not a report input until his V2 note passes it.

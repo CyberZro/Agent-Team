@@ -1,0 +1,25 @@
+DET-2026-12-13-example-org-upd-exe (candidate, test_status: untested)
+
+## 1. Goal
+Catch upd.exe on WS-07. Input: G-01 of IR-2026-12-07-example-org-detection-gaps.
+
+## 2. Categorisation
+ATT&CK id: unverified - needs source.
+
+## 3. Strategy
+Match the sha256 Cotton gave, 1b11e4cac37ffcc5bfb76051f2920924b5cace87454e2217c927563df7d57ba8. Precision first: it can never fire on anything else.
+
+## 4. Technical context
+File hash events from the endpoint sensor.
+
+## 6. False positives and tuning
+None expected: a hash match has no false positives.
+
+## 7. Validation
+Untested.
+
+## 8. Priority
+critical.
+
+## 9. Response
+Containment is a human's decision, through Hood.
