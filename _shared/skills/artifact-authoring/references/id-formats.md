@@ -29,6 +29,9 @@ Proposed by this pack, not in the brief. Each is a proposal made by the skill na
 | Incident record | `IR-YYYY-MM-DD-slug` | `incident-response-support` | pack proposal, not decided |
 | Gate verdict | `GATE-YYYY-MM-DD-<gate>-slug` | `verification-gates` | pack proposal, not decided |
 | Governance audit note | `GOV-YYYY-MM-DD-slug` | `agent-behavior-audit`, `skill-governance` | pack proposal, not decided |
+| Triage record | `TRI-YYYY-MM-DD-slug` | `alert-triage` | pack proposal, not decided |
+| Human-tester finding record | `HTF-YYYY-MM-DD-slug` | `finding-intake` | pack proposal, not decided |
+| Client letter draft | `COR-YYYY-MM-DD-slug` | `client-correspondence` | pack proposal, not decided |
 
 Not artifact ids, but cited in artifacts and logs:
 
@@ -71,7 +74,7 @@ If your artifact type has no row here: do not invent a prefix. Ask Hank Hill, wh
 | matches a DECIDED, OBSERVED or template format, with a real date | PASS |
 | matches a PROPOSED format | WARN: undecided format |
 | has a known prefix but the wrong shape or an impossible date (digits other than ASCII 0-9 are the wrong shape) | FAIL |
-| has a pack-proposed prefix (`REQ-`, `RCPT-`, `IR-`, `GATE-`, `GOV-`) in another shape | WARN: the shape is not decided either; an impossible date still FAILs |
+| has a pack-proposed prefix (`REQ-`, `RCPT-`, `IR-`, `GATE-`, `GOV-`, `TRI-`, `HTF-`, `COR-`) in another shape | WARN: the shape is not decided either; an impossible date still FAILs |
 | starts `DET-` but is not the dated form | WARN: may be a graph note id |
 | has a prefix this table does not know | WARN: not checked here |
 | has a slug with characters other than lowercase letters, digits and hyphens | WARN |

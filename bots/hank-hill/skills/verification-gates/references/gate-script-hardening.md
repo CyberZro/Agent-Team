@@ -39,6 +39,7 @@ Answer each row `pass`, `fail` or `not verified`, with the script, the self-test
 | `catalog_check.py` | [pack tools](../../../../../_tools/catalog_check.py) |
 | `artifact_lint.py` | [artifact-authoring](../../../../../_shared/skills/artifact-authoring/scripts/artifact_lint.py) |
 | `approval_refs_check.py` | [approval-ledger](../../approval-ledger/scripts/approval_refs_check.py) |
+| `skill_audit.py` | [skill-governance](../../skill-governance/scripts/skill_audit.py) |
 
 ## Part B, in words
 

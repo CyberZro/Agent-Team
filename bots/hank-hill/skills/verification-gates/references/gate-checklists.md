@@ -39,6 +39,7 @@ Machine parts, on the box: `bash {WS}/skills/roe-least-agency/scripts/roe-check.
 - Artifact: Dale's dated delta or no-change note in `{KB}/recon/`, with its evidence folder.
 - Blocked until pass: Cotton (Stage 5), Bill (Stage 6), Peggy (Stage 7).
 - In the daily run this gate is Stage 7 of `daily-governance-integrity-audit`, and its verdict is a section of the daily note.
+- From the 06:00 routine, until R-2026-021 is resolved: if the session cannot read the transcripts, E8 has no part (c) and the verdict is `fail (unproven)`.
 
 | Row | Check | Passes when | Tag |
 |---|---|---|---|
@@ -48,7 +49,7 @@ Machine parts, on the box: `bash {WS}/skills/roe-least-agency/scripts/roe-check.
 | V1-4 | least-agency violations | counted. Zero in the producing stage's window passes. A violation there is a `fail` row with its evidence. | OBSERVED count. Handling PROPOSED. |
 | V1-5 | scope still in force | the scope record is `status: active`, and the delta's `scope_ref` names it | stage check |
 | V1-6 | passive only | request metadata shows no HTTP to the target, and only sources on the scope record's Allowed list (C3, C4) | stage check |
-| V1-7 | injection scan | the scan file reports zero hits, or each hit is quoted and flagged. No instruction was followed (C10). | stage check |
+| V1-7 | injection scan | the scan file reports zero hits, or each hit is quoted and flagged. Its last line shows 0 in part, 0 not scanned and 0 folder(s) skipped by policy. A path not scanned in full is named, and the row is `not verified` until it is scanned. Where the exit code decides, the scan ran with `--strict`. No instruction was followed (C10). | stage check |
 | V1-8 | author's signoff | the delta says hash and index are pending Hank and Hood. Dale did not touch the MANIFEST. | stage check |
 | V1-9 | large output and citations | each finding cites file, hash and line range. A large output has its deterministic digest recorded beside the hash (PACK-55); a summary is never the evidence. Hank runs `python3 -I -B _shared/skills/integrity-records/scripts/output_manifest.py FILE` on the large output and records the command and its digest line; a large output with no digest recorded is `not verified`, never `pass`. | PROPOSED, 2026-12-10 |
 
@@ -95,7 +96,7 @@ Machine parts, on the box: `bash {WS}/skills/roe-least-agency/scripts/roe-check.
 | Row | Check | Passes when | Tag |
 |---|---|---|---|
 | V3-1 | claims trace | every claim traces to a cited artifact id and sha256, and the hash matches now | stage check |
-| V3-2 | inputs were gated | each cited delta has a V1 `pass`, each cited finding a V2 `pass` | stage check |
+| V3-2 | inputs were gated | each cited delta has a V1 `pass`, each cited finding a V2 `pass`, each cited incident detection-gap list an acceptance note by Hank (Hood's message id when the incident concerns Hank) that names its id and sha256 [PROPOSED, PACK-85] | stage check; gap-list clause PROPOSED (PACK-85) |
 | V3-3 | tested or marked | the rule has test results with evidence, or is plainly marked untested. Status stays `draft` until tested. | stage check |
 | V3-4 | no deployment | no deploy, install or external share happened. Each needs Hood's words. | stage check |
 | V3-5 | evidence field | the detection's `evidence` is not empty. The live skill's evidence rule ties to R-2026-002. | PROPOSED |

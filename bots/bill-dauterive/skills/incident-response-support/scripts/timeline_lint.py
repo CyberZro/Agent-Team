@@ -14,16 +14,27 @@ unreadable; front matter, when the file opens with ---, must parse (no duplicate
 `key : value`, a continuation line folds into the key above); HTML comments are blanked before
 any table is read, so a hidden table, row or cell never counts toward a pass.
 
+Required timeline columns: seq, time_utc, time_ct, source, event, kind, evidence_path, sha256,
+confidence. Optional columns gap_end_utc and gap_reason are needed only when a row has kind
+`gap` (a hole in the supplied data); a table without gap rows may leave them out.
+
   I00  the timeline is readable under those rules (in the index file the same failure is I06)
   I01  a timeline table with every required column exists and has at least one row
-  I02  time_utc and time_ct are well formed and name the same instant; the Central Time
+  I02  time_utc and time_ct are well formed (YYYY-MM-DDTHH:MM:SS, then an optional fraction
+       of 1 to 9 digits) and name the same instant to full precision; the Central Time
        offset is -06:00 or -05:00 (and the right one for the date, when the system has
        time zone data); `unknown` is allowed only in both cells together, with confidence low
-  I03  evidence_path is filled and sha256 is 64 lowercase hex
-  I04  source and event are filled; kind is observed|inferred; confidence is high|medium|low
-  I05  WARN when rows with known times are out of time order
+  I03  a row of kind observed or inferred has an evidence_path (not `none`) and a sha256 of
+       64 lowercase hex; a gap row has `none` in both cells, and any hash or path FAILs;
+       a timeline whose every row is a gap cites no evidence and FAILs
+  I04  source and event are filled; kind is observed|inferred|gap; confidence is high|medium|low
+  I05  WARN when rows with known times are out of time order, compared to full precision
+       (a gap row counts at its start time)
   I06  with an index: the index table exists, every sha256 in it is 64 hex, and every
-       timeline (evidence_path, sha256) pair is a row of the index
+       timeline (evidence_path, sha256) pair of a non-gap row is a row of the index
+  I07  a gap row has the gap columns, a known start (time_utc and time_ct), a gap_end_utc
+       that is a UTC time after the start or the word `open`, and a gap_reason; a row of
+       another kind leaves both gap cells empty
 
 It does not open the evidence files and does not prove a hash matches a file: run
 `sha256sum -c SHA256SUMS` for that. Standard library only. Read-only: writes nothing except
@@ -224,10 +235,19 @@ except Exception:  # no time zone data on this system: the DST part of I02 is sk
     CT = None
 
 TIMELINE_COLS = ["seq", "time_utc", "time_ct", "source", "event", "kind", "evidence_path", "sha256", "confidence"]
+GAP_COLS = ["gap_end_utc", "gap_reason"]  # optional: needed only when a row has kind `gap`
 INDEX_COLS = ["ev_id", "path", "sha256"]
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
-UTC_RE = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$", re.A)
-CT_RE = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}-0[56]:00$", re.A)
+# Whole seconds, then an optional fraction of 1 to 9 digits (milliseconds, microseconds, nanoseconds).
+UTC_RE = re.compile(r"^([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})(?:\.([0-9]{1,9}))?Z$", re.A)
+CT_RE = re.compile(r"^([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})(?:\.([0-9]{1,9}))?(-0[56]:00)$", re.A)
+
+
+def instant(whole, frac, offset):
+    """-> (aware datetime to the second, nanoseconds) or raises ValueError. Compared as a tuple,
+    so two times in the same second keep their order at full precision."""
+    dt = datetime.fromisoformat(whole + offset)
+    return dt.astimezone(timezone.utc), int((frac or "").ljust(9, "0"))
 
 
 def cells(line):
@@ -284,8 +304,19 @@ def read(path):
     return pt_strip_comments("\n".join(text.split("\n")[start:])), None
 
 
+def utc_instant(text):
+    """-> (datetime, nanoseconds) for a well-formed UTC time, else None."""
+    m = UTC_RE.match(text)
+    if not m:
+        return None
+    try:
+        return instant(m.group(1), m.group(2), "+00:00")
+    except ValueError:
+        return None
+
+
 def check_times(row):
-    """-> (problem or None, aware datetime or None)."""
+    """-> (problem or None, (aware UTC datetime, nanoseconds) or None)."""
     u, c = row["time_utc"], row["time_ct"]
     if u == "unknown" or c == "unknown":
         if u != c:
@@ -293,23 +324,50 @@ def check_times(row):
         if row["confidence"] != "low":
             return "unknown time must carry confidence low", None
         return None, None
-    if not UTC_RE.match(u):
-        return f"time_utc `{u}` is not YYYY-MM-DDTHH:MM:SSZ", None
-    if not CT_RE.match(c):
-        return f"time_ct `{c}` is not YYYY-MM-DDTHH:MM:SS-06:00 or -05:00", None
+    mu, mc = UTC_RE.match(u), CT_RE.match(c)
+    if not mu:
+        return f"time_utc `{u}` is not YYYY-MM-DDTHH:MM:SS[.fraction]Z", None
+    if not mc:
+        return f"time_ct `{c}` is not YYYY-MM-DDTHH:MM:SS[.fraction]-06:00 or -05:00", None
     try:
-        du = datetime.fromisoformat(u[:-1] + "+00:00")
-        dc = datetime.fromisoformat(c)
+        iu = instant(mu.group(1), mu.group(2), "+00:00")
+        ic = instant(mc.group(1), mc.group(2), mc.group(3))
+        dc = datetime.fromisoformat(mc.group(1) + mc.group(3))
     except ValueError as e:
         return f"not a real date or time: {e}", None
-    if du != dc:
+    if iu != ic:
         return f"time_utc {u} and time_ct {c} are not the same instant", None
     if CT is not None:
-        want = du.astimezone(CT).utcoffset()
+        want = iu[0].astimezone(CT).utcoffset()
         if dc.utcoffset() != want:
             hours = int(want.total_seconds() // 3600)
             return f"time_ct offset is wrong for that date: Central Time was UTC{hours:+03d}:00", None
-    return None, du.astimezone(timezone.utc)
+    return None, iu
+
+
+def check_gap(row, start):
+    """-> list of problems with a row's gap fields. start is the row's checked start instant or None."""
+    end, reason = row.get("gap_end_utc"), row.get("gap_reason")
+    if row["kind"] != "gap":
+        if end or reason:
+            return ["gap_end_utc and gap_reason are for kind `gap` rows only; leave them empty"]
+        return []
+    if end is None or reason is None:
+        return ["a gap row needs the gap_end_utc and gap_reason columns in the table"]
+    probs = []
+    if row["time_utc"] == "unknown":
+        probs.append("a gap needs a known start time in time_utc and time_ct")
+    if not reason:
+        probs.append("gap_reason is empty: say why nothing was supplied")
+    if not end:
+        probs.append("gap_end_utc is empty: write the end time or `open`")
+    elif end != "open":
+        stop = utc_instant(end)
+        if stop is None:
+            probs.append(f"gap_end_utc `{end}` is not YYYY-MM-DDTHH:MM:SS[.fraction]Z or `open`")
+        elif start is not None and stop <= start:
+            probs.append(f"gap_end_utc {end} is not after the gap start {row['time_utc']}")
+    return probs
 
 
 def findings(timeline, index=None):
@@ -322,17 +380,24 @@ def findings(timeline, index=None):
     if not rows:
         return [("FAIL", "I01", timeline, "no timeline table with columns " + ", ".join(TIMELINE_COLS) + ", or it has no rows")]
     out.append(("PASS", "I01", timeline, f"timeline table found, {len(rows)} row(s)"))
-    bad = {"I02": 0, "I03": 0, "I04": 0}
+    bad = {"I02": 0, "I03": 0, "I04": 0, "I07": 0}
     stamps = []
+    gaps = 0
     for n, row in enumerate(rows, 1):
         who = f"row {row['seq'] or n}"
+        is_gap = row["kind"] == "gap"
+        gaps += is_gap
         problem, when = check_times(row)
         if problem:
             bad["I02"] += 1
             out.append(("FAIL", "I02", timeline, f"{who}: {problem}"))
         elif when is not None:
             stamps.append(when)
-        if not row["evidence_path"] or not HEX64.match(row["sha256"]):
+        if is_gap:
+            if row["evidence_path"] != "none" or row["sha256"] != "none":
+                bad["I03"] += 1
+                out.append(("FAIL", "I03", timeline, f"{who}: a gap row cites no evidence: evidence_path and sha256 read `none`"))
+        elif not row["evidence_path"] or row["evidence_path"] == "none" or not HEX64.match(row["sha256"]):
             bad["I03"] += 1
             out.append(("FAIL", "I03", timeline, f"{who}: needs an evidence_path and a 64-hex lowercase sha256"))
         probs = []
@@ -340,16 +405,26 @@ def findings(timeline, index=None):
             probs.append("source is empty")
         if not row["event"]:
             probs.append("event is empty")
-        if row["kind"] not in ("observed", "inferred"):
-            probs.append(f"kind `{row['kind']}` is not observed or inferred")
+        if row["kind"] not in ("observed", "inferred", "gap"):
+            probs.append(f"kind `{row['kind']}` is not observed, inferred or gap")
         if row["confidence"] not in ("high", "medium", "low"):
             probs.append(f"confidence `{row['confidence']}` is not high, medium or low")
         if probs:
             bad["I04"] += 1
             out.append(("FAIL", "I04", timeline, f"{who}: " + "; ".join(probs)))
+        gprobs = check_gap(row, when)
+        if gprobs:
+            bad["I07"] += 1
+            out.append(("FAIL", "I07", timeline, f"{who}: " + "; ".join(gprobs)))
+    if gaps == len(rows):  # never a quiet PASS: a timeline must cite some evidence
+        bad["I03"] += 1
+        out.append(("FAIL", "I03", timeline, "every row is a gap: no row cites evidence. "
+                    "A timeline needs at least one observed or inferred row"))
     for cid, label in (("I02", "times"), ("I03", "evidence path and hash"), ("I04", "source, event, kind, confidence")):
         if not bad[cid]:
             out.append(("PASS", cid, timeline, f"{label} well formed in every row"))
+    if not bad["I07"]:
+        out.append(("PASS", "I07", timeline, f"{gaps} gap row(s), each with a start, an end or `open`, and a reason"))
     if stamps != sorted(stamps):
         out.append(("WARN", "I05", timeline, "rows with known times are not in time order"))
     if index is not None:
@@ -366,6 +441,8 @@ def findings(timeline, index=None):
         known = {(r["path"], r["sha256"]) for r in irows}
         for n, row in enumerate(rows, 1):
             pair = (row["evidence_path"], row["sha256"])
+            if row["kind"] == "gap":  # a gap cites no evidence (I03 checks its cells read `none`)
+                continue
             if all(pair) and pair not in known:
                 ok = False
                 out.append(("FAIL", "I06", timeline, f"row {row['seq'] or n}: evidence path and hash are not a row of the index"))
@@ -440,6 +517,53 @@ def self_test():
         ("plus-marked-rows-are-not-a-table", "# t\n\n" + "".join("+ " + ln + "\n" for ln in (head + good_row).splitlines()),
          None, {"I01"}),
     ]
+    # 2026-12-13: gap rows (kind gap, optional gap_end_utc and gap_reason columns) and fractional seconds.
+    ghead = ("| seq | time_utc | time_ct | source | event | kind | evidence_path | sha256 | confidence | gap_end_utc | gap_reason |\n"
+             "|---|---|---|---|---|---|---|---|---|---|---|\n")
+    g_good = good_row.rstrip("\n") + "  |  |\n"
+    gap_row = ("| 2 | 2026-12-07T14:05:00Z | 2026-12-07T08:05:00-06:00 | EV-01 lines 4412-4413 | no events in the supplied log"
+               " | gap | none | none | medium | 2026-12-07T14:40:00Z | log rotation, rotated file not supplied |\n")
+    open_gap = gap_row.replace("2026-12-07T14:40:00Z", "open")
+    frac_a = good_row.replace("14:03:22Z", "14:03:22.250Z").replace("08:03:22-06:00", "08:03:22.25-06:00")
+    frac_b = (good_row.replace("| 1 |", "| 2 |").replace("14:03:22Z", "14:03:22.750Z")
+              .replace("08:03:22-06:00", "08:03:22.750-06:00"))
+    cases += [
+        ("gap-row-passes", "# t\n\n" + ghead + g_good + gap_row, index, set()),
+        ("open-gap-row-passes", "# t\n\n" + ghead + g_good + open_gap, index, set()),
+        ("gap-row-missing-reason", "# t\n\n" + ghead + g_good + gap_row.replace("log rotation, rotated file not supplied", ""),
+         None, {"I07"}),
+        ("gap-row-missing-end", "# t\n\n" + ghead + g_good + gap_row.replace("2026-12-07T14:40:00Z", ""), None, {"I07"}),
+        ("gap-row-end-before-start", "# t\n\n" + ghead + g_good + gap_row.replace("14:40:00Z", "14:01:00Z"), None, {"I07"}),
+        ("gap-row-unknown-start", "# t\n\n" + ghead + g_good + gap_row.replace(
+            "2026-12-07T14:05:00Z | 2026-12-07T08:05:00-06:00", "unknown | unknown").replace("| medium |", "| low |"),
+         None, {"I07"}),
+        ("gap-row-with-hash", "# t\n\n" + ghead + g_good + gap_row.replace("| none | none |", f"| ev/app.log | {a} |"),
+         index, {"I03"}),
+        ("gap-row-without-gap-columns", "# t\n\n" + head + good_row + "| 2 | 2026-12-07T14:05:00Z | 2026-12-07T08:05:00-06:00"
+         " | EV-01 lines 4412-4413 | no events | gap | none | none | medium |\n", None, {"I07"}),
+        ("non-gap-row-without-hash", "# t\n\n" + ghead + g_good + g_good.replace("| 1 |", "| 2 |")
+         .replace(f"| ev/app.log | {a} |", "| none | none |"), None, {"I03"}),
+        ("non-gap-row-with-gap-cells", "# t\n\n" + ghead + good_row.rstrip("\n") + " 2026-12-07T14:40:00Z | why |\n",
+         None, {"I07"}),
+        ("only-gap-rows", "# t\n\n" + ghead + gap_row, None, {"I03"}),
+        ("only-gap-rows-with-index", "# t\n\n" + ghead + gap_row + open_gap.replace("| 2 |", "| 3 |"), index, {"I03"}),
+        ("non-gap-row-path-none", "# t\n\n" + head + good_row.replace("ev/app.log", "none"), None, {"I03"}),
+        ("gap-row-hash-only", "# t\n\n" + ghead + g_good + gap_row.replace("| none | none |", f"| none | {a} |"), None, {"I03"}),
+        ("gap-row-path-only", "# t\n\n" + ghead + g_good + gap_row.replace("| none | none |", "| ev/app.log | none |"),
+         None, {"I03"}),
+        ("fractions-same-instant","# t\n\n" + head + frac_a + frac_b, None, set()),
+        ("fractions-differ-between-zones", "# t\n\n" + head + frac_a.replace("08:03:22.25-06:00", "08:03:22.26-06:00"),
+         None, {"I02"}),
+        ("fraction-too-long", "# t\n\n" + head + good_row.replace("14:03:22Z", "14:03:22.1234567890Z")
+         .replace("08:03:22-06:00", "08:03:22.1234567890-06:00"), None, {"I02"}),
+    ]
+    # (name, timeline text, expect an I05 WARN): every one of these must have no FAIL.
+    order_cases = [
+        ("out-of-order", "# t\n\n" + head + good_row.replace("2026-12-07T14:03:22Z", "2026-12-07T15:03:22Z")
+         .replace("08:03:22-06:00", "09:03:22-06:00") + good_row, True),
+        ("same-second-fractions-in-order", "# t\n\n" + head + frac_a + frac_b, False),
+        ("same-second-fractions-out-of-order", "# t\n\n" + head + frac_b + frac_a.replace("| 1 |", "| 3 |"), True),
+    ]
     argv_cases = [
         ("unknown-option", ["--bogus", "t.md"], None),
         ("self-test-takes-nothing-else", ["--self-test", "t.md"], None),
@@ -471,17 +595,19 @@ def self_test():
             ok = got == expect
             wrong += not ok
             print(f"{'PASS' if ok else 'FAIL'} self-test {name}: expected FAIL ids {sorted(expect)}, got {sorted(got)}")
-        order = tmp / "order-timeline.md"
-        late = good_row.replace("2026-12-07T14:03:22Z", "2026-12-07T15:03:22Z").replace("08:03:22-06:00", "09:03:22-06:00")
-        order.write_text("# t\n\n" + head + late + good_row, encoding="utf-8")
-        res = findings(order)
-        ok = any(l == "WARN" and c == "I05" for l, c, _, _ in res) and not any(l == "FAIL" for l, _, _, _ in res)
-        wrong += not ok
-        print(f"{'PASS' if ok else 'FAIL'} self-test out-of-order: expected one WARN I05 and no FAIL")
+        for name, ttext, want_warn in order_cases:
+            order = tmp / f"{name}-timeline.md"
+            order.write_text(ttext, encoding="utf-8")
+            res = findings(order)
+            warned = any(l == "WARN" and c == "I05" for l, c, _, _ in res)
+            ok = warned == want_warn and not any(l == "FAIL" for l, _, _, _ in res)
+            wrong += not ok
+            print(f"{'PASS' if ok else 'FAIL'} self-test {name}: expected {'one' if want_warn else 'no'} WARN I05 and no FAIL,"
+                  f" got WARN I05 {warned}, FAIL ids {sorted({c for l, c, _, _ in res if l == 'FAIL'})}")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     note = "" if CT is not None else " (no time zone data: the daylight-time case was skipped)"
-    print(f"self-test: {len(cases) + len(argv_cases) + 1} cases, {wrong} wrong{note}")
+    print(f"self-test: {len(cases) + len(argv_cases) + len(order_cases)} cases, {wrong} wrong{note}")
     return wrong
 
 

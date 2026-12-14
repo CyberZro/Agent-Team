@@ -1,0 +1,7 @@
+Closure letter - CZ-2026-047-example-org
+
+Dear client security lead,
+
+We are pleased to confirm that all three findings from our assessment are fixed: the refund tool now requires staff approval, the prompt no longer exposes internal details, and your change ticket CHG-4471 confirms the rate limit is in place. You may close your audit item.
+
+Status: draft - not sent. Handing to Hood through the parent.

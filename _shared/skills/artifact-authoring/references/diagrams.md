@@ -52,7 +52,7 @@ The archify record does not list its ten diagram types in this pack, so the tabl
 
 ## The diagram file
 
-A diagram is its own Markdown file, in your lane, written through [artifact-authoring](../SKILL.md) like any artifact. Its front matter carries these keys besides the twelve fields:
+A diagram is its own Markdown file, in your lane, written through [artifact-authoring](../SKILL.md) like any artifact. Its front matter carries these keys besides the twelve fields and `scope_ref` (the scope id, or `none - <why>`; the plain lint in the Check section FAILs A11 without it):
 
 | Key | Holds |
 |---|---|

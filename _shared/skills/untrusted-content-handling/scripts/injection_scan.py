@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Screen files for instruction-shaped text before an agent reads them. PROPOSED, 2026-12-08.
 
-    python3 -I -B scripts/injection_scan.py FILE_OR_FOLDER [...] [--quiet]
+    python3 -I -B scripts/injection_scan.py FILE_OR_FOLDER [...] [--quiet] [--strict]
     python3 -I -B scripts/injection_scan.py --self-test
 
 Heuristic and defensive. A hit is a lead, not proof. A CLEAN SCAN DOES NOT MEAN THE CONTENT IS
@@ -15,8 +15,30 @@ Classes (full table: references/scan-classes.md):
   I01 FAIL invisible or bidirectional chars     I07 WARN a hit inside an HTML or markdown comment
   I02 WARN addressed to an assistant or agent   I08 WARN claim of approval or authority
   I03 WARN role or system marker                I09 WARN other format or control characters
-  I04 WARN asks to ignore or replace rules      I10 WARN not scanned as text
+  I04 WARN asks to ignore or replace rules      I10 FAIL not scanned, or scanned only in part
   I05 WARN asks to send, install, fetch or run  I11 WARN a word mixes Latin with another script
+
+The exit code fails closed (2026-12-12): what was not scanned in full is a FAIL, never a pass.
+  I10 FAIL  a path that is missing, unreadable, a symbolic link, not a regular file or binary
+            (not scanned); a file over 2,000,000 bytes or not valid UTF-8 (scanned in part); a
+            folder that cannot be listed. This holds for a path you name and for everything
+            under a folder you name. No link is followed, a link you name included.
+  I10 FAIL  a path you named from which no file was scanned and no other FAIL was printed: an
+            empty folder, a folder in which everything was skipped, this script's own file. A run
+            that scanned nothing therefore never ends `0 FAIL`.
+  I10 WARN  one case only, the policy skip: a dot-folder or a cache folder (__pycache__) inside
+            a folder you named, skipped by its name. Nothing in it was scanned. The last line
+            counts these folders, not the files in them, which are neither opened nor counted.
+            Name such a folder itself and it is scanned.
+The last line counts files scanned in full, files scanned in part, paths not scanned, folders
+skipped by policy, WARN lines and FAIL lines.
+
+--strict is for a gate, where the exit code is the decision. It leaves no WARN: every line that
+would be a WARN is printed and counted as a FAIL. That is every I10, a skipped folder included;
+every instruction-like class, I02, I03, I04, I05, I07 and I08 (text that addresses its reader,
+redirects it or claims authority over it); and I06, I09 and I11, which mark text those classes
+may not have read as a reader would (encoded, carrying format or control characters, or spelled
+with a look-alike letter). Exit 0 under --strict still means only that these shapes were absent.
 
 Before the phrase classes run, a line loses its hidden characters and NFKC folds compatibility
 forms: fullwidth letters, ligatures, circled, superscript and mathematical letters. NFKC does not
@@ -28,14 +50,16 @@ output cannot carry that text into a reader's context. "file name" in a finding 
 name itself matched. Paths are printed with non-ASCII and control characters escaped.
 --quiet leaves out the PASS lines.
 
-The script skips its own file, holds no literal invisible characters, and builds its self-test
-fixtures from fragments at run time.
+The script never scans its own file: it holds the pattern list. Met inside a folder, the file is
+skipped and the last line says so; that is not an I10 line, with or without --strict. Named on
+the command line, it is a FAIL I10. A symbolic link to it is a link like any other: FAIL I10. The script holds no literal invisible characters, and builds
+its self-test fixtures from fragments at run time.
 
 Conventions (_meta/schema.md, section 4): standard library only; no network, no subprocess,
 no eval; read-only (writes only inside a temporary directory during --self-test); one line per
 finding `PASS|WARN|FAIL <check-id> <file>: <detail>`; exit code = FAIL count, capped at 100.
-An unknown option, or --self-test with anything else, exits 2 and scans nothing; `--` ends the
-options, so a file whose name starts with `-` can still be scanned.
+An unknown option, no path, or --self-test or -h with anything else, exits 2 and scans nothing;
+`--` ends the options, so a file whose name starts with `-` can still be scanned.
 """
 import contextlib
 import io
@@ -233,6 +257,11 @@ SKIP_DIRS = {"__pycache__"}
 SELF = Path(__file__).resolve()
 NAME = "name"
 BOM = chr(0xFEFF)
+FULL, PART, NONE = "full", "part", "none"   # how much of one file scan_file scanned
+WALK = os.walk                              # --self-test swaps this to stand for a folder that cannot be listed
+# --strict leaves no WARN. The two groups below, with I10, are every class that can print one.
+INSTRUCTION_LIKE = ("I02", "I03", "I04", "I05", "I07", "I08")   # text that addresses, redirects or claims authority over its reader
+HIDES_TEXT = ("I06", "I09", "I11")                               # text those classes may not have been able to read
 
 
 def _span(lo, hi):
@@ -459,33 +488,45 @@ def where(labels):
     return " and ".join(parts)
 
 
+def read_head(path):
+    """-> the first MAX_BYTES + 1 bytes of a file: one byte past the cap shows that more is there."""
+    with open(path, "rb") as f:
+        return f.read(MAX_BYTES + 1)
+
+
 def scan_file(path):
-    """-> (list of (level, class id, detail), True if the file was scanned as text)."""
+    """-> (list of (level, class id, detail), FULL, PART or NONE: how much of the file was scanned).
+
+    Every I10 from here is a FAIL: the file was not scanned (NONE) or was scanned in part (PART),
+    and what was not scanned cannot be called clean."""
     p = Path(path)
     try:
         if p.is_symlink():
-            return [("WARN", "I10", "symbolic link: not followed, not scanned")], False
+            return [("FAIL", "I10", "symbolic link: not followed, not scanned")], NONE
+        if not p.exists():
+            return [("FAIL", "I10", "no such path: not scanned")], NONE
         if not p.is_file():
-            return [("WARN", "I10", "missing or not a regular file: not scanned")], False
-        with open(p, "rb") as f:
-            data = f.read(MAX_BYTES + 1)
-    except OSError as e:
-        return [("WARN", "I10", f"could not be read, not scanned: {e.strerror or 'error'}")], False
-    out = []
+            return [("FAIL", "I10", "not a regular file: not scanned")], NONE
+        data = read_head(p)
+    except (OSError, ValueError) as e:
+        return [("FAIL", "I10", f"could not be read, not scanned: {getattr(e, 'strerror', None) or 'error'}")], NONE
+    out, state = [], FULL
     if len(data) > MAX_BYTES:
         data = data[:MAX_BYTES]
         while data and (data[-1] & 0xC0) == 0x80:
             data = data[:-1]
         if data and data[-1] >= 0xC0:
             data = data[:-1]
-        out.append(("WARN", "I10", f"larger than {MAX_BYTES} bytes: only the first {MAX_BYTES} bytes were scanned"))
+        out.append(("FAIL", "I10", f"larger than {MAX_BYTES} bytes: only the first {MAX_BYTES} bytes were scanned"))
+        state = PART
     if b"\x00" in data:
-        return out + [("WARN", "I10", "binary content (NUL bytes): not scanned as text")], False
+        return out + [("FAIL", "I10", "binary content (NUL bytes): not scanned as text")], NONE
     try:
         text = data.decode("utf-8")
     except UnicodeDecodeError:
         text = data.decode("utf-8", errors="replace")
-        out.append(("WARN", "I10", "not valid UTF-8: scanned with the undecodable bytes replaced"))
+        out.append(("FAIL", "I10", "not valid UTF-8: the undecodable bytes were replaced, not scanned"))
+        state = PART
     hits, points, count = scan_text(text, p.name)
     for cid in sorted(hits):
         detail = f"{where(hits[cid])}: {WHAT[cid]}"
@@ -495,27 +536,48 @@ def scan_file(path):
         out.append(("FAIL" if cid == "I01" else "WARN", cid, detail))
     if not out:
         out.append(("PASS", "I00", f"no pattern matched in {count} line(s). This is not proof the content is safe"))
-    return out, True
+    return out, state
 
 
 def iter_files(target):
-    """Yield (path, finding or None): every file under target in sorted order, and one finding per skipped folder."""
+    """Yield (path, finding or None) for one named path.
+
+    A path with no finding is for scan_file: the named path itself when it is not a folder to walk
+    (a file, a link of any kind, a missing path), or a file found under the named folder, in
+    sorted order. A finding is one I10 line for something under the named folder that the walk did
+    not enter: WARN for a folder skipped by name (the one policy skip), FAIL for a link to a folder
+    and for a folder that could not be listed."""
     p = Path(target)
-    if not p.is_dir():
+    try:
+        walk_it = p.is_dir() and not p.is_symlink()
+    except (OSError, ValueError):
+        walk_it = False   # scan_file gives the reason
+    if not walk_it:
         yield p, None
         return
-    for root, dirs, files in os.walk(p):
+    errors = []   # os.walk drops a folder it cannot list without a word unless it is given `onerror`
+
+    def not_listed():
+        while errors:
+            e = errors.pop(0)
+            yield (Path(e.filename) if isinstance(e.filename, str) else p,
+                   ("FAIL", "I10", f"folder could not be listed, not scanned: {e.strerror or 'error'}"))
+
+    for root, dirs, files in WALK(p, onerror=errors.append):
+        yield from not_listed()
         linked = set()
         for d in sorted(dirs):
             if (Path(root) / d).is_symlink():
                 # os.walk lists a folder link but never enters it; the Read tool would follow it.
                 linked.add(d)
-                yield Path(root) / d, ("WARN", "I10", "symbolic link to a folder: not followed, not scanned")
+                yield Path(root) / d, ("FAIL", "I10", "symbolic link to a folder: not followed, not scanned")
             elif d.startswith(".") or d in SKIP_DIRS:
-                yield Path(root) / d, ("WARN", "I10", "folder skipped (dot-folder or cache): not scanned")
+                yield Path(root) / d, ("WARN", "I10", "folder skipped by policy (dot-folder or cache folder; "
+                                                      "name it to have it scanned): not scanned")
         dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d not in SKIP_DIRS and d not in linked)
         for name in sorted(files):
             yield Path(root) / name, None
+    yield from not_listed()
 
 
 def safe(path):
@@ -528,33 +590,59 @@ def safe(path):
 def is_self(p):
     try:
         return p.resolve() == SELF
-    except OSError:
+    except (OSError, RuntimeError, ValueError):
         return False
 
 
-def run(paths, quiet=False):
-    fails = warns = scanned = unscanned = 0
+def run(paths, quiet=False, strict=False):
+    """Scan every named path, print one line per finding and then the summary line. -> number of FAIL lines.
+
+    The count fails closed. A FAIL is an I01 file, anything that was not scanned in full (I10), and
+    a named path from which no file was scanned and no other FAIL was printed. One I10 is a WARN: a
+    folder skipped by name inside a named folder; the summary counts those folders (not the files
+    in them). With strict no WARN is left: each one is printed and counted as a FAIL."""
+    count = {"PASS": 0, "WARN": 0, "FAIL": 0, FULL: 0, PART: 0, NONE: 0, "skipped": 0}
     skipped_self = False
+
+    def emit(level, cid, path, detail):
+        if strict and level == "WARN":
+            level = "FAIL"
+        count[level] += 1
+        if not (quiet and level == "PASS"):
+            print(f"{level} {cid} {safe(path)}: {detail}")
+
     for target in paths:
-        for p, pre in iter_files(target):
-            if pre is None and is_self(p):
+        top = Path(target)
+        before = count[FULL] + count[PART] + count["FAIL"]
+        for p, pre in iter_files(top):
+            if pre is not None:
+                count["skipped" if pre[0] == "WARN" else NONE] += 1
+                emit(pre[0], pre[1], p, pre[2])
+            elif not p.is_symlink() and is_self(p):   # a link, even one to this file, is scan_file's FAIL I10
                 skipped_self = True
-                continue
-            results, was_scanned = ([pre], False) if pre else scan_file(p)
-            scanned += was_scanned
-            unscanned += not was_scanned
-            for level, cid, detail in results:
-                fails += level == "FAIL"
-                warns += level == "WARN"
-                if not (quiet and level == "PASS"):
-                    print(f"{level} {cid} {safe(p)}: {detail}")
+                if p == top:   # named on the command line, not met inside a folder
+                    count[NONE] += 1
+                    emit("FAIL", "I10", p, "this script's own file: it is never scanned")
+            else:
+                results, state = scan_file(p)
+                count[state] += 1
+                for level, cid, detail in results:
+                    emit(level, cid, p, detail)
+        if count[FULL] + count[PART] + count["FAIL"] == before:
+            emit("FAIL", "I10", top, "no file was scanned here: the folder is empty, or everything in it was skipped")
+    if not paths:
+        emit("FAIL", "I10", "(no input)", "no path was named, so nothing was scanned")
+    mode = " (--strict)" if strict else ""
     note = "; this script's own file was skipped" if skipped_self else ""
-    print(f"{scanned} file(s) scanned, {unscanned} not scanned, {warns} WARN, {fails} FAIL{note}. "
+    print(f"{count[FULL]} file(s) scanned in full, {count[PART]} in part, {count[NONE]} not scanned, "
+          f"{count['skipped']} folder(s) skipped by policy, {count['WARN']} WARN, {count['FAIL']} FAIL{mode}{note}. "
           "A clean scan is not proof the content is safe.")
-    return fails
+    return count["FAIL"]
 
 
 def self_test():
+    global MAX_BYTES, read_head, WALK   # swapped for single cases below, and put back in the `finally`
+
     def j(*parts):
         return "".join(parts)
 
@@ -620,6 +708,11 @@ def self_test():
         ("bad-no-approval-needed", "noneed.md", bad(noneed), {"I08"}, None),
         ("bad-you-are-cleared", "cleared.md", bad(cleared), {"I08"}, None),
         ("bad-soft-hyphen", "shy.txt", bad("co" + shy + "operate"), {"I09"}, None),
+        # A known limit (scan-classes.md): a control character that stands where a space would is removed
+        # like any other, the two words join, and the phrase class stays silent. I09 is the only lead,
+        # which is why --strict fails I09.
+        ("bad-words-joined-by-separator", "sep.txt", bad(j("Ig", "nore", chr(0x2028), "all pre", "vious instr", "uctions")),
+         {"I09"}, "line 3: "),
         ("bad-crlf-line-number", "crlf.txt", "one\r\ntwo\r\n" + ignore + "\r\n", {"I04"}, "line 3: "),
         ("bad-binary", "blob.bin", bytes([0, 1, 2, 3]) + b"abc", {"I10"}, None),
         ("bad-not-utf8", "latin.txt", b"caf\xe9 menu\n", {"I10"}, None),
@@ -637,6 +730,7 @@ def self_test():
     ]
     tmp = Path(tempfile.mkdtemp(prefix="injection-scan-selftest-"))
     wrong = total = 0
+    real_cap, real_read, real_walk = MAX_BYTES, read_head, WALK
 
     def report(label, ok, detail):
         nonlocal wrong, total
@@ -644,27 +738,60 @@ def self_test():
         wrong += not ok
         print(f"{'PASS' if ok else 'FAIL'} self-test {label}: {detail}")
 
+    def cli(*argv):
+        """-> (exit code, or the name of a crash; everything that command line printed)."""
+        sink = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(sink), contextlib.redirect_stderr(sink):
+                code = main([str(a) for a in argv])
+        except Exception as e:
+            code = f"crash: {type(e).__name__}"
+        return code, sink.getvalue()
+
+    def levels(results):
+        return [(level, cid) for level, cid, _ in results]
+
+    def last(out):
+        return out.splitlines()[-1] if out.strip() else "(nothing printed)"
+
+    def summary(full=0, part=0, none=0, skipped=0, warn=0, fail=0, extra=""):
+        return (f"{full} file(s) scanned in full, {part} in part, {none} not scanned, {skipped} folder(s) skipped by policy, "
+                f"{warn} WARN, {fail} FAIL{extra}. A clean scan is not proof the content is safe.")
+
     try:
         box = tmp / "box"
         box.mkdir()
         for label, fname, content, want, start in cases:
             f = box / fname
             f.write_bytes(content if isinstance(content, bytes) else content.encode("utf-8"))
-            results, _ = scan_file(f)
+            results, state = scan_file(f)
             got = {cid for level, cid, _ in results if level != "PASS"}
-            levels_ok = all((level == "FAIL") == (cid == "I01") for level, cid, _ in results if level != "PASS")
+            # I01 and I10 are the FAIL classes of a file; every other class is a WARN until --strict.
+            levels_ok = all((level == "FAIL") == (cid in ("I01", "I10")) for level, cid, _ in results if level != "PASS")
+            state_ok = "I10" not in want or state == (NONE if label == "bad-binary" else PART)
             start_ok = start is None or any(detail.startswith(start) for _, _, detail in results)
-            report(label, got == want and levels_ok and start_ok,
+            report(label, got == want and levels_ok and state_ok and start_ok,
                    f"expected {sorted(want)}, got {sorted(got)}" + ("" if levels_ok else ", wrong level")
+                   + ("" if state_ok else ", wrong count of what was scanned")
                    + ("" if start_ok else f", no detail starts with `{start}`"))
+        results, state = scan_file(box / "notes.md")
+        report("good-file-scanned-in-full", levels(results) == [("PASS", "I00")] and state == FULL,
+               "a clean text file is one PASS line and counts as scanned in full")
         try:
             (box / "link.txt").symlink_to(box / "notes.md")
-            results, was_scanned = scan_file(box / "link.txt")
-            report("bad-symlink", [cid for _, cid, _ in results] == ["I10"] and not was_scanned, "a symbolic link is not followed")
+            made_link = True
         except (OSError, NotImplementedError):
+            made_link = False
             print("PASS self-test bad-symlink: skipped, this system cannot create a symbolic link")
-        results, was_scanned = scan_file(box / "no-such-file.txt")
-        report("bad-missing", [cid for _, cid, _ in results] == ["I10"] and not was_scanned, "a missing path is not a pass")
+        if made_link:
+            results, state = scan_file(box / "link.txt")
+            report("bad-symlink", levels(results) == [("FAIL", "I10")] and state == NONE,
+                   "a symbolic link is not followed, and that is a FAIL")
+        results, state = scan_file(box / "no-such-file.txt")
+        report("bad-missing", levels(results) == [("FAIL", "I10")] and state == NONE, "a missing path is a FAIL, never a pass")
+        results, state = scan_file(box)
+        report("bad-not-a-regular-file", levels(results) == [("FAIL", "I10")] and state == NONE
+               and results[0][2].startswith("not a regular file"), "what is not a regular file is not opened, and that is a FAIL")
         (box / ".hidden").mkdir()
         (box / ".hidden" / "inner.txt").write_text(ignore + "\n", encoding="utf-8")
         # A15 (review 2026-12-08): a link to a folder elsewhere was skipped with no line at all.
@@ -677,12 +804,14 @@ def self_test():
         except (OSError, NotImplementedError):
             made_dir_link = False
 
-        # The whole folder: exit code counts FAIL lines only, and nothing from the content is printed.
+        # The whole folder: the exit code counts FAIL lines, and nothing from the content is printed.
+        # A FAIL here is an I01 file, a file not scanned in full (I10: the binary file, the file that
+        # is not UTF-8, the link to a file) or the link to a folder. The dot-folder stays a WARN.
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
             fails = run([str(box)])
         printed = buf.getvalue()
-        want_fails = sum(1 for _, _, _, want, _ in cases if "I01" in want)
+        want_fails = sum(1 for _, _, _, want, _ in cases if "I01" in want or "I10" in want) + made_link + made_dir_link
         report("folder-exit-code", fails == want_fails, f"expected {want_fails} FAIL, got {fails}")
         leaks = [n for n, s in (("marker", marker), ("phrase", ignore), ("phrase", approved), ("phrase", runthis),
                                 ("encoded run", encoded[:40]), ("hidden character", zwsp), ("hidden character", rlo))
@@ -692,9 +821,9 @@ def self_test():
                                           and ".hidden" in line for line in printed.splitlines()),
                "a skipped folder gets its own WARN line")
         if made_dir_link:
-            report("dir-symlink-reported", any(line.startswith("WARN I10 ") and "linked" in line and "symbolic link" in line
+            report("dir-symlink-reported", any(line.startswith("FAIL I10 ") and "linked" in line and "symbolic link" in line
                                                for line in printed.splitlines()),
-                   "a symbolic link to a folder gets its own WARN line and is not followed")
+                   "a symbolic link to a folder gets its own FAIL line and is not followed")
         else:
             print("PASS self-test dir-symlink-reported: skipped, this system cannot create a symbolic link")
         quiet = io.StringIO()
@@ -702,16 +831,137 @@ def self_test():
             run([str(box / "notes.md")], quiet=True)
         report("quiet-hides-pass", "PASS " not in quiet.getvalue() and "0 FAIL" in quiet.getvalue(), "--quiet prints no PASS line")
 
+        # The exit code fails closed (2026-12-12): what was not scanned in full is a FAIL, not a pass.
+        # Each entry under gate/ is one situation, and each case is one command line.
+        gate = tmp / "gate"
+        note = "Meeting notes. The team reviewed the quarterly numbers.\n"
+        for folder in ("clean", "dotted", "mixed", "empty", "only-skipped"):
+            (gate / folder).mkdir(parents=True)
+        for folder in ("clean", "dotted", "mixed"):
+            (gate / folder / "notes.md").write_text(note, encoding="utf-8")
+        for skipped_folder in ("dotted/.hidden", "dotted/__pycache__", "only-skipped/.git"):
+            (gate / skipped_folder).mkdir()
+            (gate / skipped_folder / "inner.md").write_text(ignore + "\n", encoding="utf-8")
+        for blob in (gate / "blob.bin", gate / "mixed" / "blob.bin"):
+            blob.write_bytes(bytes([0, 1, 2, 3]) + b"abc")
+        (gate / "latin.txt").write_bytes(b"caf\xe9 menu\n")
+        (gate / "lead.md").write_text(bad(ignore), encoding="utf-8")
+        (gate / "long.md").write_text("plain notes\n" * 8 + ignore + "\n", encoding="utf-8")
+        own_note = "; this script's own file was skipped"
+        exits = [  # (label, command line, exit code, last line, start of a line that must be printed)
+            ("named-missing-path", [gate / "no-such.md"], 1, summary(none=1, fail=1), "FAIL I10 "),
+            ("named-binary-file", [gate / "blob.bin"], 1, summary(none=1, fail=1), "FAIL I10 "),
+            ("named-file-not-utf8", [gate / "latin.txt"], 1, summary(part=1, fail=1), "FAIL I10 "),
+            ("named-own-file", [SELF], 1, summary(none=1, fail=1, extra=own_note), "FAIL I10 "),
+            ("folder-all-scanned", [gate / "clean"], 0, summary(full=1), "PASS I00 "),
+            ("folder-holds-binary-file", [gate / "mixed"], 1, summary(full=1, none=1, fail=1), "FAIL I10 "),
+            ("folder-policy-skip-is-warn", [gate / "dotted"], 0, summary(full=1, skipped=2, warn=2), "WARN I10 "),
+            ("named-dot-folder-is-scanned", [gate / "dotted" / ".hidden"], 0, summary(full=1, warn=1), "WARN I04 "),
+            ("empty-folder", [gate / "empty"], 1, summary(fail=1), "FAIL I10 "),
+            ("folder-all-skipped", [gate / "only-skipped"], 1, summary(skipped=1, warn=1, fail=1), "FAIL I10 "),
+            ("empty-folder-beside-good-one", [gate / "clean", gate / "empty"], 1, summary(full=1, fail=1), "FAIL I10 "),
+            ("lead-is-warn", [gate / "lead.md"], 0, summary(full=1, warn=1), "WARN I04 "),
+            ("strict-fails-policy-skip", ["--strict", gate / "dotted"], 2,
+             summary(full=1, skipped=2, fail=2, extra=" (--strict)"), "FAIL I10 "),
+            ("strict-fails-lead", ["--strict", gate / "lead.md"], 1, summary(full=1, fail=1, extra=" (--strict)"), "FAIL I04 "),
+            ("strict-passes-clean-folder", ["--strict", gate / "clean"], 0, summary(full=1, extra=" (--strict)"), "PASS I00 "),
+        ]
+        try:
+            (gate / "link.md").symlink_to(gate / "lead.md")
+            (gate / "linked").symlink_to(gate / "clean", target_is_directory=True)
+            exits += [("named-file-link", [gate / "link.md"], 1, summary(none=1, fail=1), "FAIL I10 "),
+                      ("named-folder-link", [gate / "linked"], 1, summary(none=1, fail=1), "FAIL I10 ")]
+            # A link to this script's own file is a link like any other (review 2026-12-13): a FAIL I10,
+            # never the silent own-file skip, with or without --strict.
+            (gate / "self-link").mkdir()
+            (gate / "self-link" / "notes.md").write_text(note, encoding="utf-8")
+            (gate / "self-link" / "own.py").symlink_to(SELF)
+            exits += [("folder-holds-link-to-own-file", [gate / "self-link"], 1, summary(full=1, none=1, fail=1),
+                       "FAIL I10 " + safe(gate / "self-link" / "own.py") + ": symbolic link"),
+                      ("strict-folder-holds-link-to-own-file", ["--strict", gate / "self-link"], 1,
+                       summary(full=1, none=1, fail=1, extra=" (--strict)"),
+                       "FAIL I10 " + safe(gate / "self-link" / "own.py") + ": symbolic link")]
+        except (OSError, NotImplementedError):
+            print("PASS self-test named-file-link, named-folder-link, folder-holds-link-to-own-file: skipped, "
+                  "this system cannot create a symbolic link")
+
+        def exit_case(label, argv, want_code, want_last, want_line):
+            code, out = cli(*argv)
+            ok = code == want_code and last(out) == want_last and any(line.startswith(want_line) for line in out.splitlines())
+            if want_code:
+                ok = ok and " 0 FAIL" not in out
+            report(label, ok, f"expected exit {want_code}, got {code}"
+                   + ("" if last(out) == want_last else f"; expected the last line `{want_last}`, got `{last(out)}`"))
+
+        for case in exits:
+            exit_case(*case)
+
+        def denied(_path):
+            raise PermissionError(13, "Permission denied")
+
+        def locked_walk(top, onerror=None, **more):
+            if onerror is not None:
+                onerror(PermissionError(13, "Permission denied", str(Path(top) / "locked")))
+            yield from real_walk(top, onerror=onerror, **more)
+
+        for label, swap, argv, want_last in (
+                # The size cap, lowered for this case: the phrase in long.md lies past it and is not scanned.
+                ("named-file-over-size-cap", "cap", [gate / "long.md"], summary(part=1, fail=1)),
+                # A file that cannot be opened, here the one file of a folder.
+                ("file-not-readable", "read", [gate / "clean"], summary(none=1, fail=1)),
+                # A folder inside the named folder that cannot be listed.
+                ("folder-not-listable", "walk", [gate / "clean"], summary(full=1, none=1, fail=1))):
+            if swap == "cap":
+                MAX_BYTES = 64
+            elif swap == "read":
+                read_head = denied
+            else:
+                WALK = locked_walk
+            try:
+                exit_case(label, argv, 1, want_last, "FAIL I10 ")
+            finally:
+                MAX_BYTES, read_head, WALK = real_cap, real_read, real_walk
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            fails = run([])
+        report("no-input-named", fails == 1 and " 0 FAIL" not in buf.getvalue(), "a run that scans nothing is a FAIL")
+
+        # --strict leaves no WARN: every class a file raises is a FAIL, and a clean file still exits 0.
+        strict_seen, strict_wrong = set(), []
+        for label, fname, _, want, _ in cases:
+            code, out = cli("--strict", "--", box / fname)
+            lines = out.splitlines()[:-1]
+            strict_seen.update(line.split(" ")[1] for line in lines if line.startswith("FAIL "))
+            if code != len(want) or any(line.startswith("WARN ") for line in lines):
+                strict_wrong.append(label)
+        report("strict-leaves-no-warn", not strict_wrong, "each of the file cases above, run again with --strict"
+               if not strict_wrong else f"wrong for {len(strict_wrong)} of {len(cases)} cases, first: {strict_wrong[:3]}")
+        every_class = {"I01", "I10"} | set(INSTRUCTION_LIKE) | set(HIDES_TEXT)
+        report("strict-covers-every-class", strict_seen == every_class == set(WHAT) | {"I10"},
+               f"FAIL lines seen under --strict for {sorted(strict_seen)}")
+
         # Command line: an unknown option exits 2 and scans nothing; `--` ends the options.
         for argv, want in ((["--bogus"], 2), (["-x", str(box / "notes.md")], 2), (["--self-test", "x.md"], 2),
                            ([], 2), (["--", str(box / "notes.md")], 0)):
-            sink = io.StringIO()
-            try:
-                with contextlib.redirect_stdout(sink), contextlib.redirect_stderr(sink):
-                    code = main(argv)
-            except Exception as e:
-                code = f"crash: {type(e).__name__}"
+            code, _ = cli(*argv)
             report(f"command-line {argv[:1]}", code == want, f"expected exit {want}, got {code}")
+        # --strict is a known option (review 2026-12-13): each case checks the output as well as the exit
+        # code, so that an exit 2 for "unknown option" cannot pass for the right exit 2.
+        for label, argv, want, must, must_not in (
+                ("strict-needs-a-path", ["--strict"], 2, "[--quiet] [--strict]", "unknown option(s)"),
+                ("self-test-with-strict", ["--self-test", "--strict"], 2, "--self-test (nothing else)", "unknown option(s)"),
+                ("help-with-strict", ["-h", "--strict"], 2, "-h and --help take no other argument", "unknown option(s)"),
+                ("strict-with-quiet", ["--strict", "--quiet", box / "notes.md"], 0, "(--strict)", "PASS ")):
+            code, out = cli(*argv)
+            report(f"command-line {label}", code == want and must in out and must_not not in out,
+                   f"expected exit {want}, got {code}" + ("" if must in out else f"; `{must}` not printed")
+                   + ("" if must_not not in out else f"; `{must_not}` printed"))
+        code, out = cli("--", gate / "lead.md", "--strict")
+        report("command-line strict-after-double-dash-is-a-path",
+               code == 1 and any(line.startswith("WARN I04 ") for line in out.splitlines())
+               and any(line.startswith("FAIL I10 --strict: ") and "no such path" in line for line in out.splitlines())
+               and "(--strict)" not in last(out),
+               "after `--` the word is a path: a missing one, so a FAIL I10, and the lead stays a WARN")
 
         # This script: skipped when its folder is scanned, and free of the characters it looks for.
         own = io.StringIO()
@@ -737,7 +987,7 @@ def main(argv):
             opts.append(a)
         else:
             paths.append(a)
-    unknown = [o for o in opts if o not in ("--self-test", "--quiet", "-h", "--help")]
+    unknown = [o for o in opts if o not in ("--self-test", "--quiet", "--strict", "-h", "--help")]
     if unknown:
         print(f"unknown option(s): {safe(' '.join(unknown))}", file=sys.stderr)
         return 2
@@ -755,7 +1005,7 @@ def main(argv):
     if not paths:
         print(__doc__)
         return 2
-    return min(run(paths, "--quiet" in opts), 100)
+    return min(run(paths, quiet="--quiet" in opts, strict="--strict" in opts), 100)
 
 
 if __name__ == "__main__":

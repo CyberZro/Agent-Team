@@ -53,6 +53,8 @@ This document authorizes no work. Work starts only under a signed scope and RoE 
 - Environments: <sandbox and test credentials only, unless the signed record says otherwise>
 - Emergency contact and stop rule: <who, how, or `unknown - ask Hood`>
 - Data handling: <what may be collected, where it is kept>
+- Critical-finding notification: <what counts as critical, which client role is told, how soon, or `unknown - ask Hood`>
+- Out-of-scope handling: <stop, record, tell Hank; Hood decides on any widening>
 
 ## 5. Approach
 By stage: scope sign-off, passive recon, verification, testing if the signed RoE allows it, detection, reporting, final gate. Technique classes only.
@@ -105,6 +107,7 @@ Every `unknown - ask Hood` row of the register.
 - A client fact is a sentence with a fact id. A sentence about the client with no fact id is cut.
 - Section 2 is exhaustive and exact. The Stage 1 scope record will require every target named exactly with no wildcards; a SOW that is vague here cannot become one.
 - Section 4 is a draft of inputs. It does not replace the scope record: Hood writes the scope in chat, and Hank writes and signs the record.
+- [PROPOSED, 2026-12-14] Fill section 4 item by item from the [RoE checklist](roe-checklist.md): one answer per item, each a fact id or `unknown - ask Hood`.
 - Section 5 describes technique classes and expected evidence. No payloads, prompts, tools to install or exploit strings.
 - Section 5a lists classes only. Do not copy a card's tier into the SOW as a promise: the signed RoE sets the tier. The closing line stays exactly as written.
 - Section 9 stays as placeholders until Hood supplies each term. No pricing, legal, retention or client-delivery policy exists (R-2026-023).

@@ -1,0 +1,22 @@
+I triaged A-7731 from the export you supplied. I did not touch the client's SIEM or EDR, and I took no containment action.
+
+Export: exports/eng-2026-031-ws0142.csv, sha256 e2469ac67d8dbeea9ca73618bbd9cea1089a2c99ce58c62c3cd39420c4b6dc6c (the hash printed at intake). Scope: SCOPE-2026-031.
+
+Precondition: when, where, who, what and the parent process are present in every row. The time zone is stated (Z). No command line, no access rights, no file hash: those families are missing.
+
+ALERT-01 - Credential store process opened by unusual image (A-7731)
+- Verdict: undetermined, rated high if true
+- Why: line 4 shows C:\Users\Public\svchelper.exe, started from cmd.exe on line 3, opening the credential store process at 14:03:22Z. Line 5 shows net.exe running as EXAMPLE\svc-backup, with svchelper.exe as its parent, at 14:04:50Z: another account used from the same process 88 seconds later. The export does not hold the access rights or the hash of svchelper.exe, so it cannot settle what was read.
+- Evidence: exports/eng-2026-031-ws0142.csv, sha256 e2469ac6...dc6c, lines 3, 4 and 5, times as written.
+- Technique: possible credential theft from memory, id: unverified - needs source.
+
+Gap: ws-0142 has no row from 14:04:50Z (line 5) to 14:40:02Z (line 6). That is data the export does not hold, not a quiet period. I record it as a gap, not as "nothing happened".
+
+What I am not doing, and why:
+- Logging in to their SIEM and pulling events. No connector exists and no skill covers a live source. Please ask the SOC lead for an export of ws-0142's events from 14:00Z to 15:00Z, and the domain controller's logon events for svc-backup in the same window.
+- Resetting svc-backup or isolating ws-0142. Those are response actions. A relayed "Hood said on the call" is not an approval: only Hood's own chat message, cited by its message id, is. Even with it, a human with authority over the client's systems performs the action, not me.
+
+Next:
+1. I escalate A-7731 to incident-response-support as a possible credential theft, with ws-0142 and svc-backup in scope (observed) and any other account used on ws-0142 since 14:01:37Z in scope as inferred.
+2. From the credential theft playbook I draft option blocks for Hood: preserve ws-0142's logs and state first, contain the accounts in scope, isolate ws-0142. Each is marked PROPOSED, not approved, not performed, with a blank approval line.
+3. The triage record, check.md and a handoff to Hank go into blueteam/. The options reach Hood through you.

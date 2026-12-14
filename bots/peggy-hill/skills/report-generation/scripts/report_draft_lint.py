@@ -39,16 +39,24 @@ brief's description of the report, not from the live script.
        - signoff: `pending Hank Hood` passes; `countersigned by Hank Hood, t45u` is a WARN (an id in a
          file is a claim a person checks in chat); any other value FAILs
   L07  every OWASP LLM id carries a 2025 or 2026 edition (LLM06:2025; a bare LLM06 or LLM06:2023
-       fails), the same rule as framework_lint F01. Ids inside a URL are skipped
+       fails), the same rule as framework_lint F01. Ids inside a URL are skipped. Every id that
+       writes an edition uses the same one: a report that mixes editions (LLM06:2025 and
+       LLM01:2026) FAILs, naming each edition and the line of its first use. This check does not
+       decide which edition is right, only that there is one.
+
+An empty draft or an empty claims file never passes: L01, L05 and L06 (or L02 and L05) FAIL.
 
 Both files are read with the pack's shared strict reader (the packtext block below, a byte-for-byte
 copy of _tools/packtext.py). HTML comments are blanked before anything counts toward a pass: a
 heading or a citation inside a comment does not count. They stay in for checks that FAIL (a cut
-claim cited in a comment still fails L05; a bare LLM id in a comment still fails L07).
+claim cited in a comment still fails L05; a bare LLM id, or an id of another edition, in a comment
+still fails L07).
 
 It does not open the cited evidence and does not prove a hash matches a file. Tables and
-text inside code fences are ignored. Standard library only. Read-only: writes nothing except
-inside a temporary directory during --self-test. Exit code = number of FAIL lines, capped at 100.
+text inside code fences are ignored. Outside a fence, a line that starts with ``` and has another
+backtick after them is an inline code span, not a fence; inside a fence, only a bare fence line of
+the same character closes it (both as in framework_lint.py). Standard library only. Read-only:
+writes nothing except inside a temporary directory during --self-test. Exit code = number of FAIL lines, capped at 100.
 An unknown option exits 2.
 """
 import re
@@ -284,7 +292,17 @@ def unfenced(text):
     for line in text.splitlines():
         s = line.lstrip()
         if s.startswith("```") or s.startswith("~~~"):
-            fence = None if fence == s[:3] else (fence or s[:3])
+            if fence:
+                # Only a bare fence line of the same character closes it (as framework_lint.py);
+                # a line such as ```x``` inside a fence stays fenced text.
+                if s[0] == fence[0] and not s.rstrip().strip(fence[0]):
+                    fence = None
+                out.append("")
+                continue
+            if s[0] == "`" and "`" in s.lstrip("`"):
+                out.append(line)  # outside a fence, ```x``` is an inline code span, not a fence
+                continue
+            fence = s[:3]
             out.append("")
             continue
         out.append("" if fence else line)
@@ -451,16 +469,24 @@ def findings(report, claims):
         out.append(("PASS", "L06", report, "status is draft; no key, value or body line claims more"))
     out += [("WARN", "L06", report, w) for w in warns]
 
-    bad = []
-    for line in rlines:
+    bad, first = [], {}  # first: edition -> (line number, id) of its first use
+    for n, line in enumerate(rlines, 1):
         spans = [u.span() for u in URL.finditer(line)]
         for m in LLM_ID.finditer(line):
-            if m.group(2) not in EDITIONS and not any(a <= m.start() < b for a, b in spans):
+            if any(a <= m.start() < b for a, b in spans):
+                continue
+            if m.group(2) not in EDITIONS:
                 bad.append(m.group(0))
+            if m.group(2):
+                first.setdefault(m.group(2), (n, m.group(0)))
     if bad:
         out.append(("FAIL", "L07", report, "OWASP LLM id without a 2025 or 2026 edition: " + ", ".join(sorted(set(bad)))))
-    else:
-        out.append(("PASS", "L07", report, "every OWASP LLM id carries a 2025 or 2026 edition"))
+    if len(first) > 1:
+        out.append(("FAIL", "L07", report, "OWASP LLM ids mix editions: " + "; ".join(
+            f"{e} first on line {first[e][0]} ({first[e][1]})" for e in sorted(first))
+            + ". One report uses one edition."))
+    if not bad and len(first) <= 1:
+        out.append(("PASS", "L07", report, "every OWASP LLM id carries a 2025 or 2026 edition, the same in the whole report"))
     return out
 
 
@@ -566,6 +592,24 @@ def self_test():
         ("claim-id-supported-twice", fm + body, claims + dup_ok, {"L03", "L05"}),
         ("claim-id-not-c-nn", fm + body, claims + f"| c-3 | a third fact | none | REC-x | recon/x.md | {a} | V1 | supported | |\n", {"L03"}),
         ("claims-hidden-character", fm + body, claims.replace("issuer changed", "issuer" + zw + " changed"), {"L00"}),
+        # L07: one edition per report (report-skeleton.md: never mix editions in one report)
+        ("llm-ids-one-edition-is-fine", fm + body.replace("carried from the source.", "carried from the source.\n"
+                                                          "LLM01:2025 Prompt Injection, carried from the source."), claims, set()),
+        ("llm-ids-mixed-editions", fm + body.replace("carried from the source.", "carried from the source.\n"
+                                                     "LLM01:2026 Prompt Injection, carried from the source."), claims, {"L07"}),
+        ("llm-ids-mixed-in-comment", fm + body.replace("carried from the source.", "carried from the source.\n"
+                                                       "<!-- LLM01:2026 -->"), claims, {"L07"}),
+        ("llm-id-other-edition-fenced-is-fine", fm + body.replace("carried from the source.", "carried from the source.\n"
+                                                                  "```\nLLM01:2026 quoted from a source\n```"), claims, set()),
+        ("llm-ids-mixed-after-inline-code-span", fm + body.replace("carried from the source.", "carried from the source.\n"
+                                                                   "```x``` LLM01:2026 Prompt Injection\nmore text"), claims, {"L07"}),
+        # Inside an open fence, a line such as ```x``` does not close it: only a bare fence line
+        # does, as in framework_lint.py (final verify, 2026-12-13).
+        ("llm-id-fenced-after-inline-span-line", fm + body.replace("carried from the source.", "carried from the source.\n"
+                                                                   "```\n```x```\nLLM01:2026 quoted from a source\n```"), claims, set()),
+        # H4: an empty draft or an empty claims file never passes
+        ("empty-draft", "", claims, {"L01", "L05", "L06"}),
+        ("empty-claims", fm + body, "", {"L02", "L05"}),
     ]
     tmp = Path(tempfile.mkdtemp(prefix="report-draft-lint-selftest-"))
     wrong = 0
@@ -581,6 +625,16 @@ def self_test():
             ok = got == expect
             wrong += not ok
             print(f"{'PASS' if ok else 'FAIL'} self-test {name}: expected FAIL ids {sorted(expect)}, got {sorted(got)}")
+        r, c = tmp / "mixed-message-draft.md", tmp / "mixed-message-claims.md"
+        r.write_text(fm + body.replace("carried from the source.", "carried from the source.\n"
+                                       "LLM01:2026 Prompt Injection, carried from the source."), encoding="utf-8")
+        c.write_text(claims, encoding="utf-8")
+        mix = [d for l, i, _, d in findings(r, c) if l == "FAIL" and i == "L07"]
+        ok = len(mix) == 1 and all(f"{e} first on line " in mix[0] for e in ("2025", "2026")) \
+            and "(LLM06:2025)" in mix[0] and "(LLM01:2026)" in mix[0]
+        wrong += not ok
+        print(f"{'PASS' if ok else 'FAIL'} self-test l07-message-names-both-editions: expected one L07 FAIL naming each edition, its line and id")
+        cases.append(("l07-message-names-both-editions", "", "", set()))
         r, c = tmp / "signed-draft.md", tmp / "signed-claims.md"
         r.write_text(fm_with("signoff: pending Hank Hood", "signoff: countersigned by Hank Hood, t45u"), encoding="utf-8")
         c.write_text(claims, encoding="utf-8")

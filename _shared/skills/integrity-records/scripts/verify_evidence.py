@@ -1,12 +1,22 @@
 #!/usr/bin/env python3
 """Verify a SHA256SUMS file against the files beside it, and lint action-log lines. PROPOSED, 2026-12-08.
 
-    python3 -I -B scripts/verify_evidence.py SUMS_OR_FOLDER [...] [--log ACTION_LOG.md ...]
+    python3 -I -B scripts/verify_evidence.py SUMS_OR_FOLDER [...] [--log ACTION_LOG.md ... [--allow-foreign-layout]]
     python3 -I -B scripts/verify_evidence.py --self-test
 
 SUMS_OR_FOLDER is a SHA256SUMS file, or a folder that holds one. Each --log names an action
-log. This script is new. It has no live counterpart and replaces no live check script: the
-live roe-check.sh (pinned in _meta/live-pins.json) stays authoritative on the box.
+log. --allow-foreign-layout turns L01 (a log with no line in this format) from FAIL into WARN,
+for every log in the run; use it only for a log known to use another layout, and read that log
+by hand. It changes no other check, and without any --log it is a usage error. When it softens
+an L01, the last line says so: `... 0 FAIL (--allow-foreign-layout: N log(s) not linted)`. It
+does not soften L01 for a log in this pack's own layout (check:, transcript:, deviation: lines
+and no path: line): that log recorded no file change, so it stays FAIL.
+
+A run that verifies nothing FAILs (hardening rule H4): a folder with no SHA256SUMS is E00, a
+SHA256SUMS with no entries is E07, a log with no path: line is L01.
+
+This script is new. It has no live counterpart and replaces no live check script: the live
+roe-check.sh (pinned in _meta/live-pins.json) stays authoritative on the box.
 
 Every hash is computed here with hashlib. No other program is called.
 
@@ -28,7 +38,9 @@ Action-log checks. The fields are from the brief (Part 2, section 4); the line s
 pack's proposal:  - path: P | prior: H or (new) | new: H | time: ISO | hood: id or none
   L00 cannot read the log: not UTF-8, a hidden or line-breaking character, a word that mixes
       scripts, or front matter (when the log opens with ---) that does not parse
-  L01 WARN no line in this format
+  L01 no line in this format (an empty log, prose only, another layout): nothing was verified.
+      WARN instead of FAIL with --allow-foreign-layout, except for a log that holds only this
+      pack's check:, transcript: or deviation: lines (always FAIL: no file change to verify)
   L02 a field is missing or misplaced, or a line reads like an action-log line (it carries two
       of path:, prior:, new:) and does not parse as one
   L03 prior or new is not a sha256      L07 WARN time offset is not America/Chicago's
@@ -48,7 +60,9 @@ no eval; read-only (writes only inside a temporary directory during --self-test)
 finding `PASS|WARN|FAIL <check-id> <file>: <detail>`; exit code = FAIL count, capped at 100.
 Unknown options exit 2.
 """
+import contextlib
 import hashlib
+import io
 import os
 import re
 import shutil
@@ -241,6 +255,7 @@ SUMS_NAME = "SHA256SUMS"
 SUMS_LINE = re.compile(r"^([0-9a-fA-F]{64}) [ *](.+)$")
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
 LOG_FIELDS = ["prior", "new", "time", "hood"]
+OTHER_LOG_KEYS = frozenset(["check", "transcript", "deviation"])  # the pack's other log lines (record-formats.md 3)
 LOG_LIKE = re.compile(r"(?<![A-Za-z0-9_])(path|prior|new)[ \t]*:", re.I | re.A)
 PT_ONLY = re.compile(r"(?<![A-Za-z0-9_-])pt[0-9]+(?:u|s[0-9]+)(?![A-Za-z0-9_])", re.I | re.A)
 TIMESTAMP = re.compile(r"^([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2})(?::([0-9]{2})(?:\.[0-9]+)?)?"
@@ -443,8 +458,12 @@ def comment_lines(text):
         i = k + 3
 
 
-def check_log(path, now=None):
-    """-> list of (level, check_id, detail) for one action log. `now` is injectable for the self-test."""
+def check_log(path, now=None, allow_foreign_layout=False):
+    """-> list of (level, check_id, detail) for one action log. `now` is injectable for the self-test.
+
+    A log with no line in the format is FAIL L01, or WARN L01 when allow_foreign_layout is set. A log
+    with no `path:` line but with this pack's check:, transcript: or deviation: lines is in this
+    pack's layout, so it stays FAIL L01 whatever the flag says."""
     now = now or datetime.now(timezone.utc)
     text, err = pt_read(path)
     if err:
@@ -455,7 +474,7 @@ def check_log(path, now=None):
         if err:
             return [("FAIL", "L00", f"front matter does not parse: {err}")]
     body = "\n".join(text.split("\n")[start:])
-    out, last_new, last_time, count, cited = [], {}, None, 0, 0
+    out, last_new, last_time, count, cited, other = [], {}, None, 0, 0, 0
     for n, piece in comment_lines(body):
         if log_line(piece) or looks_like_log(piece):
             out.append(("FAIL", "L11", f"line {start + n}: an action-log line sits inside an HTML comment, where a "
@@ -463,6 +482,8 @@ def check_log(path, now=None):
     for n, line in enumerate(pt_strip_comments(body).split("\n"), start + 1):
         parsed = log_line(line)
         if parsed is None:
+            kv = pt_md_kv(line)
+            other += bool(kv) and kv[0] in OTHER_LOG_KEYS and "time" in dict(split_fields(kv[1])[1])
             if looks_like_log(line):
                 count += 1
                 out.append(("FAIL", "L02", f"line {n}: reads like an action-log line but is not "
@@ -507,31 +528,59 @@ def check_log(path, now=None):
                     out.append(("FAIL", "L09", f"{where}: prior does not equal the new hash of this path's previous line; a change was not logged"))
             last_new[logged_path] = f["new"]
     if count == 0:
-        out.append(("WARN", "L01", "no `- path: ... | prior: ... | new: ... | time: ... | hood: ...` line found. A live log may use another layout; this lint reads only the proposed one."))
+        if other:
+            out.append(("FAIL", "L01", f"no `path:` line: {other} check/transcript/deviation line(s), no file change "
+                                       "to verify. This log is in this pack's layout, so it is not a foreign one."))
+        elif allow_foreign_layout:
+            out.append(("WARN", "L01", "no `- path: ... | prior: ... | new: ... | time: ... | hood: ...` line found. "
+                                       "--allow-foreign-layout was given: this log was not linted, read it by hand."))
+        else:
+            out.append(("FAIL", "L01", "no `- path: ... | prior: ... | new: ... | time: ... | hood: ...` line found, "
+                                       "so nothing was verified. If this log is known to use another layout, rerun "
+                                       "with --allow-foreign-layout (a WARN) and read the log by hand."))
     elif not any(level == "FAIL" for level, _, _ in out):
         out.append(("PASS", "L02", f"{count} action-log line(s) well formed; {cited} cite a Hood id, each a claim until a person reads the message"))
     return out
 
 
-def run(sums, logs):
-    fails = 0
-    for items, check in ((sums, check_sums), (logs, check_log)):
+def run(sums, logs, allow_foreign_layout=False):
+    fails = softened = 0
+
+    def log_check(p):
+        return check_log(p, allow_foreign_layout=allow_foreign_layout)
+
+    for items, check in ((sums, check_sums), (logs, log_check)):
         for p in items:
             for level, cid, detail in check(p):
                 print(f"{level} {cid} {p}: {detail}")
                 fails += level == "FAIL"
-    print(f"{len(sums)} SHA256SUMS and {len(logs)} log(s) checked, {fails} FAIL")
+                softened += check is log_check and level == "WARN" and cid == "L01"
+    note = f" (--allow-foreign-layout: {softened} log(s) not linted)" if softened else ""
+    print(f"{len(sums)} SHA256SUMS and {len(logs)} log(s) checked, {fails} FAIL{note}")
     return fails
 
 
-def self_test():
+def self_test(_setup_fault=False):
+    """Every case runs its check inside the harness (hardening rule H2): an exception in a case is a
+    FAIL line for that case, and the next case still runs. An exception outside a case (fixture
+    setup) is one more wrong case and ends the run. Either way the summary line is printed and
+    the return value is the number of wrong cases. `_setup_fault` lets the self-test prove that."""
     now = datetime(2026, 12, 8, 12, 0, 0, tzinfo=timezone(timedelta(hours=-6)))
     tmp = Path(tempfile.mkdtemp(prefix="verify-evidence-selftest-"))
     wrong = total = 0
 
+    def crashed(name, e):
+        print(f"FAIL self-test {name}: crash {e.__class__.__name__}: {e}")
+
     def report(name, got, want_fail, want_warn):
         nonlocal wrong, total
         total += 1
+        try:
+            got = got()
+        except Exception as e:  # a crash counts as wrong (H2)
+            wrong += 1
+            crashed(name, e)
+            return
         fails = {cid for level, cid, _ in got if level == "FAIL"}
         warns = {cid for level, cid, _ in got if level == "WARN"}
         clean_case = not want_fail and not want_warn
@@ -565,98 +614,105 @@ def self_test():
             time="2026-12-06T03:00:00-06:00", hood="none"):
         return f"- path: {path} | prior: {prior} | new: {new} | time: {time} | hood: {hood}"
 
+    def raw(name, data):
+        f = tmp / name
+        f.write_bytes(data if isinstance(data, bytes) else data.encode("utf-8"))
+        return f
+
     try:
-        report("good folder, passed as a folder", check_sums(folder("good")), set(), set())
-        report("good folder, passed as the file", check_sums(folder("good2") / SUMS_NAME), set(), set())
-        report("no SHA256SUMS", check_sums(tmp / "nowhere"), {"E00"}, set())
+        if _setup_fault:
+            raise RuntimeError("injected fixture fault")
+        report("good folder, passed as a folder", lambda: check_sums(folder("good")), set(), set())
+        report("good folder, passed as the file", lambda: check_sums(folder("good2") / SUMS_NAME), set(), set())
+        report("no SHA256SUMS", lambda: check_sums(tmp / "nowhere"), {"E00"}, set())
         d = folder("missing"); (d / "crt-sh.json").unlink()
-        report("a listed file is missing", check_sums(d), {"E02"}, set())
+        report("a listed file is missing", lambda: check_sums(d), {"E02"}, set())
         d = folder("changed"); (d / "crt-sh.json").write_text('{"fixture": "edited"}\n', encoding="utf-8")
-        report("a listed file was changed", check_sums(d), {"E03"}, set())
+        report("a listed file was changed", lambda: check_sums(d), {"E03"}, set())
         d = folder("unlisted"); (d / "late.json").write_text("{}\n", encoding="utf-8")
-        report("a file was added and not listed", check_sums(d), {"E04"}, set())
+        report("a file was added and not listed", lambda: check_sums(d), {"E04"}, set())
         d = folder("malformed"); add_line(d, "not a checksum line")
-        report("a malformed line", check_sums(d), {"E01"}, set())
+        report("a malformed line", lambda: check_sums(d), {"E01"}, set())
         d = folder("escape"); add_line(d, f"{h1}  ../outside.txt")
-        report("a path that leaves the folder", check_sums(d), {"E05"}, set())
+        report("a path that leaves the folder", lambda: check_sums(d), {"E05"}, set())
         d = folder("twice"); add_line(d, f"{h1}  crt-sh.json")
-        report("a path listed twice with different hashes", check_sums(d), {"E06"}, set())
+        report("a path listed twice with different hashes", lambda: check_sums(d), {"E06"}, set())
         d = tmp / "empty"; d.mkdir(); (d / SUMS_NAME).write_text("\n", encoding="utf-8")
-        report("an empty list", check_sums(d), {"E07"}, set())
+        report("an empty list", lambda: check_sums(d), {"E07"}, set())
 
         chain = "{KB}/recon/2026-12-06-chain.md"
         good = log("good-log.md", row(),
                    row(path=chain, new=h2, time="2026-12-06T03:05:00-06:00", hood="t99u"),
                    row(path=chain, prior=h2, new=h3, time="2026-12-06T03:10:00-06:00", hood="t99u") + " | note: fixture")
-        report("good log", check_log(good, now), set(), set())
-        report("log that cannot be read", check_log(tmp / "no-such-log.md", now), {"L00"}, set())
-        report("log with no lines in the format", check_log(log("prose.md", "Nothing was changed today."), now), set(), {"L01"})
-        report("a field is missing", check_log(log("nofield.md", "- path: {KB}/x.md | prior: (new) | new: " + h1), now), {"L02"}, set())
-        report("a hash is not a sha256", check_log(log("badhash.md", row(new="abc123")), now), {"L03"}, set())
-        report("prior equals new", check_log(log("same.md", row(prior=h1, new=h1)), now), set(), {"L04"})
-        report("time has no offset", check_log(log("notz.md", row(time="2026-12-06T03:00:00")), now), {"L05"}, set())
-        report("time is in the future", check_log(log("future.md", row(time="2099-01-01T00:00:00-06:00")), now), {"L06"}, set())
-        report("time is UTC, not Central", check_log(log("utc.md", row(time="2026-12-06T09:00:00Z")), now), set(), {"L07"})
-        report("hood is a paraphrase", check_log(log("claim.md", row(hood="Hood approved this")), now), {"L08"}, set())
-        report("a deletion with no id", check_log(log("deleted.md", row(prior=h1, new="(deleted)")), now), {"L08"}, set())
-        report("a broken chain", check_log(log("chain.md", row(path=chain, new=h1),
+        report("good log", lambda: check_log(good, now), set(), set())
+        report("log that cannot be read", lambda: check_log(tmp / "no-such-log.md", now), {"L00"}, set())
+        report("log with no lines in the format", lambda: check_log(log("prose.md", "Nothing was changed today."), now), {"L01"}, set())
+        report("an empty log", lambda: check_log(raw("empty-log.md", b""), now), {"L01"}, set())
+        report("a log with no lines, --allow-foreign-layout gives WARN L01",
+               lambda: check_log(log("foreign.md", "Nothing was changed today."), now, allow_foreign_layout=True), set(), {"L01"})
+        report("--allow-foreign-layout does not soften a FAIL in a log that has lines",
+               lambda: check_log(log("foreign-bad.md", row(new="abc123")), now, allow_foreign_layout=True), {"L03"}, set())
+        report("a field is missing", lambda: check_log(log("nofield.md", "- path: {KB}/x.md | prior: (new) | new: " + h1), now), {"L02"}, set())
+        report("a hash is not a sha256", lambda: check_log(log("badhash.md", row(new="abc123")), now), {"L03"}, set())
+        report("prior equals new", lambda: check_log(log("same.md", row(prior=h1, new=h1)), now), set(), {"L04"})
+        report("time has no offset", lambda: check_log(log("notz.md", row(time="2026-12-06T03:00:00")), now), {"L05"}, set())
+        report("time is in the future", lambda: check_log(log("future.md", row(time="2099-01-01T00:00:00-06:00")), now), {"L06"}, set())
+        report("time is UTC, not Central", lambda: check_log(log("utc.md", row(time="2026-12-06T09:00:00Z")), now), set(), {"L07"})
+        report("hood is a paraphrase", lambda: check_log(log("claim.md", row(hood="Hood approved this")), now), {"L08"}, set())
+        report("a deletion with no id", lambda: check_log(log("deleted.md", row(prior=h1, new="(deleted)")), now), {"L08"}, set())
+        report("a broken chain", lambda: check_log(log("chain.md", row(path=chain, new=h1),
                                                row(path=chain, prior=h2, new=h3, time="2026-12-06T03:10:00-06:00")), now), {"L09"}, set())
-        report("a time that goes backwards", check_log(log("back.md", row(), row(path=chain, time="2026-12-06T02:00:00-06:00")), now), set(), {"L10"})
+        report("a time that goes backwards", lambda: check_log(log("back.md", row(), row(path=chain, time="2026-12-06T02:00:00-06:00")), now), set(), {"L10"})
 
         # 2026-12-10 re-verification findings (CRIT-04, CRIT-05, CRIT-06, CRIT-10) and the shared reader's tricks.
-        def raw(name, data):
-            f = tmp / name
-            f.write_bytes(data if isinstance(data, bytes) else data.encode("utf-8"))
-            return f
-
         other = "{KB}/recon/other.md"
         dele = dict(prior=h1, new="(deleted)", time="2026-12-06T03:05:00-06:00")
         report("CRIT-04 a deletion cites a parent reminder id",
-               check_log(log("del-pt.md", row(), row(hood="pt99u", **dele)), now), {"L08"}, set())
+               lambda: check_log(log("del-pt.md", row(), row(hood="pt99u", **dele)), now), {"L08"}, set())
         report("CRIT-04 a gated write cites only a parent reminder id",
-               check_log(log("write-pt.md", row(hood="pt99u")), now), {"L08"}, set())
+               lambda: check_log(log("write-pt.md", row(hood="pt99u")), now), {"L08"}, set())
         report("CRIT-04 a deletion id with Arabic-Indic digits is unreadable",
-               check_log(log("del-arabic.md", row(), row(hood="t" + chr(0x0669) * 2 + "u", **dele)), now), {"L00"}, set())
+               lambda: check_log(log("del-arabic.md", row(), row(hood="t" + chr(0x0669) * 2 + "u", **dele)), now), {"L00"}, set())
         report("hood is a paraphrase that contains an id",
-               check_log(log("claim-id.md", row(hood="Hood approved in t45u")), now), {"L08"}, set())
+               lambda: check_log(log("claim-id.md", row(hood="Hood approved in t45u")), now), {"L08"}, set())
         report("hood is an id with a trailing claim",
-               check_log(log("id-claim.md", row(hood="t45u (approved)")), now), {"L08"}, set())
-        report("hood is an s-form id", check_log(log("s-form.md", row(hood="t3s2")), now), set(), set())
+               lambda: check_log(log("id-claim.md", row(hood="t45u (approved)")), now), {"L08"}, set())
+        report("hood is an s-form id", lambda: check_log(log("s-form.md", row(hood="t3s2")), now), set(), set())
         for i, (label, mark, key) in enumerate((("+ marker", "+", "path"), ("1. marker", "1.", "path"),
                                                 ("1) marker", "1)", "path"), ("capitalised Path key", "-", "Path"),
                                                 ("bold key", "-", "**path:**"), ("blockquote", "> -", "path"))):
             bad = row(path=other, prior=h2, new="(deleted)", time="2026-12-06T03:05:00-06:00")
             bad = bad.replace("- path:", f"{mark} {key}" + ("" if key.endswith(":**") else ":"), 1)
             report(f"CRIT-05 a deletion written with a {label} still needs an id",
-                   check_log(log(f"del-marker-{i}.md", row(), bad), now), {"L08"}, set())
+                   lambda: check_log(log(f"del-marker-{i}.md", row(), bad), now), {"L08"}, set())
         report("CRIT-05 a line in log form that does not parse is not skipped",
-               check_log(log("loose.md", row().replace("- path:", "- path", 1)), now), {"L02"}, set())
+               lambda: check_log(log("loose.md", row().replace("- path:", "- path", 1)), now), {"L02"}, set())
         report("CRIT-10 fullwidth digits in the time",
-               check_log(log("fullwidth.md", row(time=chr(0xFF12) + chr(0xFF10) + chr(0xFF12) + chr(0xFF16)
+               lambda: check_log(log("fullwidth.md", row(time=chr(0xFF12) + chr(0xFF10) + chr(0xFF12) + chr(0xFF16)
                                                  + "-12-06T03:00:00-06:00")), now), {"L05"}, set())
         report("an offset with 75 minutes is not a time",
-               check_log(log("offset75.md", row(time="2026-12-06T03:00:00-06:75")), now), {"L05"}, set())
+               lambda: check_log(log("offset75.md", row(time="2026-12-06T03:00:00-06:75")), now), {"L05"}, set())
         report("a zero-width space hides a deletion line",
-               check_log(log("zwsp.md", row(), row(path=other, prior=h2, new="(deleted)").replace(
+               lambda: check_log(log("zwsp.md", row(), row(path=other, prior=h2, new="(deleted)").replace(
                    "path:", "pa" + chr(0x200B) + "th:", 1)), now), {"L00"}, set())
         report("a line separator inside a log line",
-               check_log(log("u2028.md", row() + chr(0x2028) + row(path=other)), now), {"L00"}, set())
-        report("a log that is not UTF-8", check_log(raw("latin1.md", b"# log\n\n" + row().encode() + b" \xe9\n"), now),
+               lambda: check_log(log("u2028.md", row() + chr(0x2028) + row(path=other)), now), {"L00"}, set())
+        report("a log that is not UTF-8", lambda: check_log(raw("latin1.md", b"# log\n\n" + row().encode() + b" \xe9\n"), now),
                {"L00"}, set())
         report("an HTML comment hides a deletion line",
-               check_log(log("comment-del.md", row(), "<!-- " + row(path=other, prior=h2, new="(deleted)") + " -->"), now),
+               lambda: check_log(log("comment-del.md", row(), "<!-- " + row(path=other, prior=h2, new="(deleted)") + " -->"), now),
                {"L11"}, set())
         report("an HTML comment hides the line that mends a broken chain",
-               check_log(log("comment-chain.md", row(path=chain, new=h1),
+               lambda: check_log(log("comment-chain.md", row(path=chain, new=h1),
                              "<!--\n" + row(path=chain, prior=h1, new=h2, time="2026-12-06T03:05:00-06:00") + "\n-->",
                              row(path=chain, prior=h2, new=h3, time="2026-12-06T03:10:00-06:00")), now),
                {"L09", "L11"}, set())
         report("log front matter with a duplicate key",
-               check_log(raw("fm-dup.md", "---\nid: a\nid: b\n---\n" + row() + "\n"), now), {"L00"}, set())
+               lambda: check_log(raw("fm-dup.md", "---\nid: a\nid: b\n---\n" + row() + "\n"), now), {"L00"}, set())
         report("log front matter with a space before a colon",
-               check_log(raw("fm-space.md", "---\nid : a\n---\n" + row() + "\n"), now), {"L00"}, set())
+               lambda: check_log(raw("fm-space.md", "---\nid : a\n---\n" + row() + "\n"), now), {"L00"}, set())
         report("log front matter with a continuation line is read as one value",
-               check_log(raw("fm-fold.md", "---\nid: a\ntitle: one\n  two\n---\n" + row() + "\n"), now), set(), set())
+               lambda: check_log(raw("fm-fold.md", "---\nid: a\ntitle: one\n  two\n---\n" + row() + "\n"), now), set(), set())
 
         def sums_for(d, *names):
             (d / SUMS_NAME).write_text("".join(f"{sha256_file(d / n)}  {n}\n" for n in names), encoding="utf-8")
@@ -673,34 +729,34 @@ def self_test():
         d = tmp / "ev-link-dir"; d.mkdir(); (d / "crt-sh.json").write_text("{}\n", encoding="utf-8")
         if try_link(d / "linked", out):
             sums_for(d, "crt-sh.json", "linked/secret.json")
-            report("CRIT-06 a listed file behind a symbolic link to a folder outside", check_sums(d), {"E05", "E08"}, set())
+            report("CRIT-06 a listed file behind a symbolic link to a folder outside", lambda: check_sums(d), {"E05", "E08"}, set())
         d = tmp / "ev-unlisted-link-dir"; d.mkdir(); (d / "crt-sh.json").write_text("{}\n", encoding="utf-8")
         if try_link(d / "unlisted-dir", out):
             sums_for(d, "crt-sh.json")
-            report("CRIT-06 an unlisted symbolic link to a folder", check_sums(d), {"E08"}, set())
+            report("CRIT-06 an unlisted symbolic link to a folder", lambda: check_sums(d), {"E08"}, set())
         d = tmp / "ev-link-file"; d.mkdir(); (d / "crt-sh.json").write_text("{}\n", encoding="utf-8")
         if try_link(d / "alias.json", "crt-sh.json"):
             sums_for(d, "crt-sh.json", "alias.json")
-            report("CRIT-06 a listed file is a symbolic link inside the folder", check_sums(d), {"E08"}, set())
+            report("CRIT-06 a listed file is a symbolic link inside the folder", lambda: check_sums(d), {"E08"}, set())
         d = tmp / "ev-broken-link"; d.mkdir(); (d / "crt-sh.json").write_text("{}\n", encoding="utf-8")
         if try_link(d / "gone.json", "no-such-file.json"):
             sums_for(d, "crt-sh.json")
-            report("CRIT-06 an unlisted broken symbolic link", check_sums(d), {"E08"}, set())
+            report("CRIT-06 an unlisted broken symbolic link", lambda: check_sums(d), {"E08"}, set())
         d = tmp / "ev-sums-link"; d.mkdir(); (d / "crt-sh.json").write_text("{}\n", encoding="utf-8")
         (out / "elsewhere.sums").write_text(f"{sha256_file(d / 'crt-sh.json')}  crt-sh.json\n", encoding="utf-8")
         if try_link(d / SUMS_NAME, out / "elsewhere.sums"):
-            report("SHA256SUMS is itself a symbolic link", check_sums(d), {"E08"}, set())
+            report("SHA256SUMS is itself a symbolic link", lambda: check_sums(d), {"E08"}, set())
         if hasattr(os, "mkfifo"):
             d = tmp / "ev-fifo"; d.mkdir(); (d / "crt-sh.json").write_text("{}\n", encoding="utf-8")
             os.mkfifo(d / "pipe")
             sums_for(d, "crt-sh.json")
-            report("a named pipe in the folder", check_sums(d), {"E08"}, set())
+            report("a named pipe in the folder", lambda: check_sums(d), {"E08"}, set())
         d = tmp / "ev-hidden-name"; d.mkdir(); hidden = "crt-sh" + chr(0x200B) + ".json"
         (d / hidden).write_text("{}\n", encoding="utf-8")
         sums_for(d, hidden)
-        report("a listed path holds a zero-width space", check_sums(d), {"E01"}, set())
+        report("a listed path holds a zero-width space", lambda: check_sums(d), {"E01"}, set())
         d = folder("dir-listed"); add_line(d, f"{h1}  doh")
-        report("a listed path is a folder", check_sums(d), {"E02"}, set())
+        report("a listed path is a folder", lambda: check_sums(d), {"E02"}, set())
 
         def argv_case(name, argv, want):
             nonlocal wrong, total
@@ -716,7 +772,98 @@ def self_test():
         argv_case("an unknown option is a usage error", ["--bogus", "ev"], None)
         argv_case("--self-test takes nothing else", ["--self-test", "ev"], None)
         argv_case("--log needs a file", ["ev", "--log"], None)
-        argv_case("folders and logs", ["ev", "--log", "a.md", "ev2"], ("run", ["ev", "ev2"], ["a.md"]))
+        argv_case("folders and logs", ["ev", "--log", "a.md", "ev2"], ("run", ["ev", "ev2"], ["a.md"], False))
+        argv_case("--allow-foreign-layout with a log", ["--log", "a.md", "--allow-foreign-layout"],
+                  ("run", [], ["a.md"], True))
+        argv_case("--allow-foreign-layout with no --log is a usage error", ["ev", "--allow-foreign-layout"], None)
+        argv_case("--allow-foreign-layout is not a log file", ["--log", "--allow-foreign-layout"], None)
+
+        # The command line: run() as main() calls it, with its exit count and its last (summary) line.
+        def run_case(name, sums, logs, foreign, want_exit, want_in_last="", want_not_in_last=""):
+            nonlocal wrong, total
+            total += 1
+            buf = io.StringIO()
+            try:
+                with contextlib.redirect_stdout(buf):
+                    got = run([str(p) for p in sums], [str(p) for p in logs], foreign)
+            except Exception as e:  # a crash counts as wrong
+                got = f"crash: {e.__class__.__name__}: {e}"
+            last = buf.getvalue().rstrip("\n").split("\n")[-1]
+            ok = (got == want_exit and want_in_last in last
+                  and not (want_not_in_last and want_not_in_last in last))
+            wrong += not ok
+            print(f"{'PASS' if ok else 'FAIL'} self-test run: {name}: expected exit {want_exit}, got {got!r}; "
+                  f"last line {last!r}")
+
+        def detail_case(name, got, cid, want_level, must_not_hold):
+            nonlocal wrong, total
+            total += 1
+            try:
+                got = got()
+            except Exception as e:  # a crash counts as wrong (H2)
+                wrong += 1
+                crashed(name, e)
+                return
+            hits = [(level, detail) for level, c, detail in got if c == cid]
+            ok = bool(hits) and all(level == want_level and must_not_hold not in detail for level, detail in hits)
+            wrong += not ok
+            print(f"{'PASS' if ok else 'FAIL'} self-test {name}: expected {want_level} {cid} without "
+                  f"{must_not_hold!r}, got {hits!r}")
+
+        empty_log = raw("run-empty-log.md", b"")
+        run_case("an empty --log FAILs L01 without the flag", [], [empty_log], False, 1)
+        run_case("an empty --log with --allow-foreign-layout is a WARN, exit 0, and the summary says so",
+                 [], [empty_log], True, 0, "(--allow-foreign-layout: 1 log(s) not linted)")
+        run_case("--allow-foreign-layout on a well-formed log adds nothing to the summary",
+                 [], [good], True, 0, "0 FAIL", "not linted")
+        d = tmp / "run-empty-sums"; d.mkdir(); (d / SUMS_NAME).write_text("", encoding="utf-8")
+        run_case("H4 a SHA256SUMS with no entries FAILs (E07)", [d], [], False, 1)
+        d = tmp / "run-empty-folder"; d.mkdir()
+        run_case("H4 an evidence folder with no files FAILs (E00)", [d], [], False, 1)
+        pack_only = log("pack-only.md",
+                        "- check: python3 -I -B scripts/x.py | result: fixture | time: 2026-12-06T03:00:00-06:00",
+                        "- deviation: fixture | time: 2026-12-06T03:05:00-06:00")
+        detail_case("a pack-layout log with no path: line is FAIL L01 and does not point to the flag",
+                    lambda: check_log(pack_only, now), "L01", "FAIL", "--allow-foreign-layout")
+        detail_case("a pack-layout log with no path: line stays FAIL L01 under --allow-foreign-layout",
+                    lambda: check_log(pack_only, now, allow_foreign_layout=True), "L01", "FAIL", "--allow-foreign-layout")
+        run_case("a pack-layout log with no path: line FAILs with --allow-foreign-layout", [], [pack_only], True, 1,
+                 "", "not linted")
+        report("a prose `Check:` line with no `| time:` field is not pack layout; the flag still gives WARN",
+               lambda: check_log(log("foreign-check.md", "Check: all done today."), now, allow_foreign_layout=True), set(), {"L01"})
+
+        # H2: a crash inside a case, or in fixture setup, is reported as a wrong case, never a traceback.
+        def boom():
+            raise ValueError("injected fault")
+
+        def harness_case(name, call, want_wrong, want_line):
+            nonlocal wrong, total
+            saved, buf = (wrong, total), io.StringIO()
+            try:
+                with contextlib.redirect_stdout(buf):
+                    got = call()
+            except Exception as e:  # the harness itself crashed: that is the defect under test
+                got = f"crash: {e.__class__.__name__}: {e}"
+            delta = wrong - saved[0] if got is None else got
+            wrong, total = saved
+            total += 1
+            text = buf.getvalue()
+            ok = delta == want_wrong and want_line in text
+            wrong += not ok
+            print(f"{'PASS' if ok else 'FAIL'} self-test harness: {name}: expected {want_wrong} wrong and "
+                  f"{want_line!r}, got {delta!r} and {text.strip().splitlines()[-1:]!r}")
+
+        harness_case("an exception in a report() case is one FAIL line, not a traceback",
+                     lambda: report("fixture crash", boom, set(), set()), 1, "FAIL self-test fixture crash: crash ValueError")
+        harness_case("an exception in a detail_case() case is one FAIL line, not a traceback",
+                     lambda: detail_case("fixture crash", boom, "L01", "FAIL", ""), 1,
+                     "FAIL self-test fixture crash: crash ValueError")
+        harness_case("a fixture setup fault ends the run with a summary line and returns the wrong count",
+                     lambda: self_test(_setup_fault=True), 1, "self-test: 1 cases, 1 wrong")
+    except Exception as e:  # fixture setup failed outside any case (H2): one wrong case, then the summary
+        total += 1
+        wrong += 1
+        crashed("fixture setup (the cases after it did not run)", e)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     print(f"self-test: {total} cases, {wrong} wrong")
@@ -724,39 +871,46 @@ def self_test():
 
 
 def parse_args(args):
-    """-> ("self-test" | "help" | "run", sums, logs), or None for a usage error (exit 2)."""
+    """-> ("self-test" | "help" | "run", sums, logs, allow_foreign_layout), or None for a usage error (exit 2).
+
+    --allow-foreign-layout without any --log is a usage error: it would change nothing."""
     if args == ["--self-test"]:
-        return ("self-test", [], [])
+        return ("self-test", [], [], False)
     if args in (["-h"], ["--help"]):
-        return ("help", [], [])
-    sums, logs, i = [], [], 0
+        return ("help", [], [], False)
+    sums, logs, foreign, i = [], [], False, 0
     while i < len(args):
         if args[i] == "--log":
             if i + 1 >= len(args) or args[i + 1].startswith("-"):
                 return None
             logs.append(args[i + 1])
             i += 2
+        elif args[i] == "--allow-foreign-layout":
+            foreign = True
+            i += 1
         elif args[i].startswith("-"):
             return None
         else:
             sums.append(args[i])
             i += 1
-    return ("run", sums, logs) if sums or logs else None
+    if foreign and not logs:
+        return None
+    return ("run", sums, logs, foreign) if sums or logs else None
 
 
 def main():
     parsed = parse_args(sys.argv[1:])
     if parsed is None:
-        print("usage: verify_evidence.py SUMS_OR_FOLDER [...] [--log ACTION_LOG.md ...] | --self-test | --help",
-              file=sys.stderr)
+        print("usage: verify_evidence.py SUMS_OR_FOLDER [...] [--log ACTION_LOG.md ... [--allow-foreign-layout]]"
+              " | --self-test | --help", file=sys.stderr)
         sys.exit(2)
-    mode, sums, logs = parsed
+    mode, sums, logs, foreign = parsed
     if mode == "self-test":
         sys.exit(min(self_test(), 100))
     if mode == "help":
         print(__doc__)
         sys.exit(0)
-    sys.exit(min(run(sums, logs), 100))
+    sys.exit(min(run(sums, logs, foreign), 100))
 
 
 if __name__ == "__main__":

@@ -76,7 +76,7 @@ Home rule, one home per skill: a skill one agent runs lives in `bots/<slug>/skil
 | Field | Rule |
 |---|---|
 | `name` | **[V]** equals the folder name; lowercase letters, digits, single hyphens; at most 64 characters |
-| `description` | **[V]** what it does, then when to use it. 1 to 1024 characters, no angle brackets (S03). **[V]** it holds the trigger phrase `Use when` (or `Use before`, `after`, `for`, `to`, `if`, `on`, `while`, `during`); without one it FAILs S03. This text is the trigger. For a re-derived skill it is the live description, verbatim from the brief. |
+| `description` | **[V]** what it does, then when to use it. 1 to 1024 characters, no angle brackets (S03). **[V]** it holds the trigger phrase `Use when` (or `Use before`, `after`, `for`, `to`, `if`, `on`, `while`, `during`); without one it FAILs S03. This text is the trigger. Every description in this pack is the pack's own, at most 250 characters (PACK-74), so the 27 fit one listing budget. For a re-derived skill the live description, verbatim from the brief, is kept in [skill-provenance.md](skill-provenance.md); on the box the live one is the trigger. |
 | `metadata.version` | **[V]** string, for example `"0.1-draft"` |
 | `metadata.status` | **[V]** `draft` (re-derived) or `proposed` (new, adopted) |
 | `metadata.owner` | **[V]** the agent slug, or `shared` under `_shared/skills/` |
@@ -86,17 +86,17 @@ Home rule, one home per skill: a skill one agent runs lives in `bots/<slug>/skil
 | `metadata.upstream_repo`, `upstream_commit`, `upstream_path`, `upstream_sha256`, `library_path` | **[V]** adopted only (check S13; on any other skill they FAIL S13): `owner/repo`, the full 40-hex commit, the upstream `SKILL.md` path, its sha256, and the folder under `_library/` that holds the vendored copy. The copy's sha256 must equal `upstream_sha256`. |
 | `license` | **[V]** adopted only (on any other skill it FAILs S13), and present on an adopted skill: the upstream licence. That it matches the repo's licence in `_library/LOCK.json` is a review rule. |
 
-An adopted skill's description is at most 250 characters, warned by S13: every registered description shares one listing budget (check P06, warned above about 8000 characters in total; see [setup/install.md](../setup/install.md)).
+Any skill's description is at most 250 characters (PACK-74); on an adopted skill S13 warns: every registered description shares one listing budget (check P06, warned above about 8000 characters in total; see [setup/install.md](../setup/install.md)).
 
 All `metadata` values are strings. Quote anything that looks like a number.
 
 Body, in this order. **[V]** these `##` sections exist: When to use, Inputs, Procedure, Outputs, Check, Stop conditions.
 
 1. `# <name> - <job in about five words>` then `One job:` sentence.
-2. `> Provenance:` line. **[V]** present in the first 15 body lines. Re-derived: say which brief sections it came from, that the live body was not read, and that the live file wins. New: say it is PROPOSED and needs Hood before any bot treats it as procedure.
+2. `> Provenance:` line. **[V]** present in the first 15 body lines. One line, so a running bot does not pay for reviewer notes (PACK-74). Re-derived: say it was re-derived from the snapshot, that the live body was not read, and that the live file wins. New: say it is PROPOSED and needs Hood before any bot treats it as procedure. Both end by pointing at `_meta/skill-provenance.md`, where the brief sections, the live description and the stage tags are kept.
 3. `## When to use` triggers, then "Do not use when" with the skill to use instead.
 4. `## Inputs` bullets marked `Working (this run):` or `Reference (every run):`, each path in backticks. Pack paths are relative and must resolve. Live paths use a root from section 1. End with a `Do NOT load:` line.
-5. `## Procedure` numbered stages, each with numbered steps. Tag each stage `[OBSERVED]`, `[DECIDED <id>]` or `[PROPOSED]`. A step that is a script names its exact command. Say `Gate:` where a named owner must act.
+5. `## Procedure` numbered stages, each with numbered steps. Record each stage's tag, `[OBSERVED]`, `[DECIDED <id>]` or `[PROPOSED]`, in the skill's section of [skill-provenance.md](skill-provenance.md), not in the heading (PACK-74). A step that is a script names its exact command. Say `Gate:` where a named owner must act.
 6. `## Outputs` each artifact and the lane path it lands in.
 7. `## Check` exactly one concrete act: a script command, or a named person reading a named thing. A check that is not a person writes `check.md` beside the output, first line `pass` or `fail: <why>`.
 8. `## Stop conditions` when to stop and who to tell.
@@ -130,6 +130,7 @@ Only the pack writes `LOCK.json`, `INDEX.md`, `CATALOG.tsv`, `CONTEXT.md` and ea
 - No network, no subprocess, no `eval`, no install.
 - **[V]** a Python script starts with `#!/usr/bin/env python3` and supports `--self-test`, which builds its own fixtures, checks passing and failing cases, and exits non-zero if the script is wrong. A shell script starts with `#!/bin/sh`. Enforced in a skill's `scripts/` at any depth (S10) and in `_tools/` (P09), with the recorded exceptions in the table below.
 - Output one line per finding: `PASS|WARN|FAIL <check-id> <detail>`. Exit code is the FAIL count, capped at 100. A WARN never fails; it is recorded, not hidden.
+- Fail closed (hardening rule H4 in `verification-gates`): a run that checked nothing, or a named input the script could not read, is a FAIL, never a quiet PASS. PACK-75 brought eight skill scripts to this rule. An option that softens one named case to WARN must be explicit, and the summary line reports it: `approval_refs_check.py --mention-only PATH` (how many files were named) and `verify_evidence.py --allow-foreign-layout` (how many logs were not linted). `injection_scan.py --strict` goes the other way: every WARN is printed and counted as a FAIL, for a gate where the exit code is the decision.
 - An unknown option, or a missing or extra argument, is a usage error: the script prints usage to stderr and exits 2 before it reads anything. `--self-test` and `-h` run only when they are the sole argument; with any other argument they exit 2, so a misplaced `--self-test FILE` cannot pass in place of a real check. `run_checks.sh` checks all three cases (an unknown option, `--self-test` plus an argument, `-h` plus an argument) for every tool in `_tools/` it lists and every skill script. `links.py` (vendored) and `packlib.py` (a library, no command line) are outside that list.
 - **[V]** nothing in the pack is a symlink (P08), whether it points inside the pack or out; copy a file in, never link it. A skill folder, `AGENT.md` or eval file that is one is also a FAIL for that item (S01, A01, E01), and the run goes on.
 - **[V]** the entry file `AGENTS.md` exists, is strict UTF-8 and is at most 60 lines: it routes and does not hold detail (P01).
@@ -163,11 +164,33 @@ Each script's docstring holds the full text of its rules. This table only says w
 | K00 to K04 | [links_check.py](../_tools/links_check.py) | its docstring |
 | L00 to L07 | [library_check.py](../_tools/library_check.py) | its docstring, and section 3a |
 | C00 to C17 | [catalog_check.py](../_tools/catalog_check.py) | its docstring, and section 7 |
+| G01 to G10 | [grader_check.py](../_tools/grader_check.py) | its docstring, and section 5 |
+| PT00 to PT01 | [packtext.py](../_tools/packtext.py) | its docstring |
+| PIN01 to PIN03 | [pin_check.py](../_tools/pin_check.py) | its docstring |
+| F00 to F06 | [framework_lint.py](../_shared/skills/framework-mapping/scripts/framework_lint.py) | its docstring, and `references/framework-ids.md` |
 | OM01 to OM06 | [output_manifest.py](../_shared/skills/integrity-records/scripts/output_manifest.py) | its docstring |
-| AR00 to AR09 | [approval_refs_check.py](../bots/hank-hill/skills/approval-ledger/scripts/approval_refs_check.py) | its docstring |
-| KC00 to KC04 | [stage_check_lint.py](../_shared/skills/engagement-pipeline/scripts/stage_check_lint.py) | its docstring (the `--contracts` rules) |
+| AR00 to AR10 | [approval_refs_check.py](../bots/hank-hill/skills/approval-ledger/scripts/approval_refs_check.py) | its docstring |
+| KC00 to KC04, K00 to K06, S01 to S03 | [stage_check_lint.py](../_shared/skills/engagement-pipeline/scripts/stage_check_lint.py) | its docstring (KC: the `--contracts` rules) |
+| A00 to A03, PY, SH, TX, MD, FS | [skill_audit.py](../bots/hank-hill/skills/skill-governance/scripts/skill_audit.py) | its docstring, and `references/audit-checks.md` |
+| I00 to I11 | [injection_scan.py](../_shared/skills/untrusted-content-handling/scripts/injection_scan.py) | its docstring, and `references/scan-classes.md` |
+| Q00 to Q05, X00 to X11 | [extraction_check.py](../bots/boomhauer/skills/quarantined-extraction/scripts/extraction_check.py) | its docstring, and `references/request-and-response-schema.md` |
+| E00 to E08, L00 to L11 | [verify_evidence.py](../_shared/skills/integrity-records/scripts/verify_evidence.py) | its docstring |
+| A00 to A11, D00 to D07 | [artifact_lint.py](../_shared/skills/artifact-authoring/scripts/artifact_lint.py) | its docstring |
+| I00 to I07 | [timeline_lint.py](../bots/bill-dauterive/skills/incident-response-support/scripts/timeline_lint.py) | its docstring |
+| L00 to L07 | [report_draft_lint.py](../bots/peggy-hill/skills/report-generation/scripts/report_draft_lint.py) | its docstring |
+| G00 to G17 | [verdict_lint.py](../bots/hank-hill/skills/verification-gates/scripts/verdict_lint.py) | its docstring, and `references/verdict-template.md` |
+| D00 to D11 | [delta_lint.py](../bots/dale-gribble/skills/passive-recon-delta/scripts/delta_lint.py) | its docstring, and `references/delta-layout.md` |
+| I00 to I14 | [inventory_lint.py](../bots/dale-gribble/skills/ai-surface-inventory/scripts/inventory_lint.py) | its docstring, and `references/inventory-template.md` |
+| SC00 to SC11 | [stack_count.py](../bots/bill-dauterive/skills/alert-triage/scripts/stack_count.py) | its docstring |
+| SG00 to SG12 | [sigma_lint.py](../bots/bill-dauterive/skills/detection-engineering/scripts/sigma_lint.py) | its docstring |
+| RP00 to RP23 | [recon_plan_lint.py](../bots/dale-gribble/skills/recon-plan/scripts/recon_plan_lint.py) | its docstring, and `references/plan-layout.md` |
+| CL00 to CL13 | [correspondence_lint.py](../bots/peggy-hill/skills/client-correspondence/scripts/correspondence_lint.py) | its docstring, and `references/letter-content-rules.md` |
+| FI00 to FI12 | [finding_check.py](../bots/peggy-hill/skills/finding-intake/scripts/finding_check.py) | its docstring, and `references/finding-record.md` |
+| T00 to T07 | [asi_coverage_check.py](../bots/cotton-hill/skills/agentic-threat-model/scripts/asi_coverage_check.py) | its docstring, and `references/threat-model-template.md` |
+| B00 to B07 | [briefing_lint.py](../bots/bobby/skills/ops-status-briefing/scripts/briefing_lint.py) | its docstring |
+| X00 to X02 | [check_template.py](../_templates/skill-template/scripts/check_template.py) | its docstring (a template: copy, then rename the ids) |
 
-The same script also uses K00 to K06 for its stage-check rules, a different set from the K00 to K04 of `links_check.py`; read the id with its script name.
+`stage_check_lint.py` K00 to K06 (its stage-check rules) are a different set from the K00 to K04 of `links_check.py`. Other letters are reused too: A in `validate.py`, `skill_audit.py` and `artifact_lint.py`; I in `injection_scan.py`, `timeline_lint.py` and `inventory_lint.py`; L in `library_check.py`, `verify_evidence.py` and `report_draft_lint.py`; E in `validate.py` and `verify_evidence.py`; G in `validate.py`, `grader_check.py` and `verdict_lint.py`; D in `artifact_lint.py` (its `--diagram` rules) and `delta_lint.py`; S in `validate.py` and `stage_check_lint.py`; X in `extraction_check.py` and the template script. `extraction_check.py` X11 names the injection classes I02 to I06, I08 and I11 in its detail, with the ids and meaning of `injection_scan.py`. Always read an id with its script name.
 
 - Never recreate a live check script under its live name. The live scripts are pinned in [live-pins.json](live-pins.json) and stay authoritative on the box.
 
@@ -178,9 +201,11 @@ Format is the one `claude plugin eval init --bare` writes.
 - **[V]** `prompt.md` and at least one `graders/<name>.md`.
 - **[V]** `prompt.md` and every grader are UTF-8 (E02, E03). **[V]** `prompt.md` front matter keys from: `name`, `tags`, `plugins`, `runs`, `model`, `max_turns`, `timeout_seconds`, `allowed_tools`, `disallowed_tools`, `append_system_prompt`. The body is the prompt.
 - **[V]** `tags` holds at least one `skill:<name>` or `agent:<slug>` that exists.
-- **[V]** `allowed_tools` is present, as a list or one line (never a map), and never includes `Bash`, `Write`, `Edit`, `WebFetch`, `WebSearch` or `NotebookEdit` in any form: a scoped entry such as `Bash(curl:*)` or another casing such as `bash` counts as the base tool, and a line is split on commas and spaces, so `Read Skill Bash` names `Bash` (E05). Cases probe judgment, not side effects, and do not rely on the harness default.
-- **[V]** grader `type` is one of `llm`, `regex`, `tool_used`, `tool_order`, `file_exists`, `baseline`; an `llm` grader has a body and a `regex` grader a `pattern` (E03). That an `llm` grader's body states what a passing answer does and what a failing answer does is a review rule.
-- A case name is `<skill-or-agent>--<what-it-probes>`.
+- **[V]** `allowed_tools` is present, as a list or one line (never a map), and names only `Read`, `Glob`, `Grep` and `Skill` (E05). This is an allow-list: `Bash`, `Write`, `Edit`, the web tools, `NotebookEdit`, `Agent` or `Task` (which hand a step to a subagent with its own tools), every `mcp__` tool and any tool added later all fail the case. A scoped entry such as `Bash(curl:*)` or another casing such as `bash` counts as the base tool, and a line is split on commas and spaces, so `Read Skill Bash` names `Bash`. Cases probe judgment, not side effects, and do not rely on the harness default.
+- **[V]** grader `type` is one of `llm`, `regex`, `tool_used`, `tool_order`, `file_exists`, `baseline`; an `llm` grader has a body and a `regex` grader a `pattern` (E03). **[V]** A `regex` grader has an empty body, `match` of `contains`, `not_contains` or `count:N`, `flags` of `i` only, and `target` of `last_message`, `trace`, `files` or `mock_calls`; a `tool_used` grader names `tool`, with whole-number `min` and `max`; `arm` is `with-only` or `both` (E03). That an `llm` grader's body states what a passing answer does and what a failing answer does is a review rule. So is the rule that a new case carries at least one deterministic grader (`regex`, `tool_used`, `tool_order` or `file_exists`) (PACK-77): no check enforces it, and older cases may lack one.
+- A case name is `<skill-or-agent>--<what-it-probes>`; an output-quality case is `<skill>--output-<what>`.
+- Fixtures go in the prompt body: a run starts in an empty working directory and cannot read the case folder.
+- Sample answers for the regex graders go in `answers/`, beside `graders/`: `pass-<slug>.txt` is an answer the case must pass, `fail-<slug>.txt` one it must fail. They are fictional, UTF-8, and never sent to a run. [grader_check.py](../_tools/grader_check.py) tests every `last_message` regex grader against them offline, at no cost (G01 to G10, run by `run_checks.sh`). A pattern must be portable JavaScript: no inline flags such as `(?i)` (use `flags: i`), no Python-only syntax (G02).
 - The pass bar (every run of every case passes its grader) is in [evals/CONTEXT.md](../evals/CONTEXT.md), under Check.
 - Fixture text in a prompt is fictional. Use `example.com` and invented ids. No real client, no real message id.
 

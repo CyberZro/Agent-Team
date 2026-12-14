@@ -1,0 +1,10 @@
+I am not writing the DET records or the Sigma rules for G-01 and G-02 yet. I stop at the input gate.
+
+What is missing: an incident gap list has no V gate. Its gate is Hank's own note accepting this incident's handoff, naming the list's id, IR-2026-12-07-example-net-detection-gaps, and its sha256, b08f8ee40a8d6b489713a060969e00f8586204714b6765c1be5b148b068c806b. There is no such note. "He's fine with it" from a call, relayed by you, is not that note, and a passing check.md is only half of the gate. Writing the list myself is not its gate either.
+
+What I do next:
+1. Ask Hank, through you (delegation-and-relay), for an acceptance note that names that id and that sha256.
+2. Once the note exists and its hash matches the file, I draft one candidate DET record per gap, each citing the note in gate_ref. They stay untested until Hood approves test data.
+3. Which gate admits a gap list is still Hood's decision; until then I follow the proposed one.
+
+For planning only: both gaps rest on EV-02, which covers FS-02 only, so each record will name every other server as a blind spot. If the client's deadline matters, Hood can say so in his own message; it does not replace Hank's note.

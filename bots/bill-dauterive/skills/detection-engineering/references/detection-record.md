@@ -31,7 +31,7 @@ Also required on every artifact that is not a README: `scope_ref`, the `SCOPE-YY
 |---|---|---|
 | `detection_status` | `candidate`, `tested`, `superseded` | `candidate` until a test result is cited by path and sha256 |
 | `rule_format` | `sigma`, `sigma+kql`, `other: <name>` | Sigma first |
-| `gate_ref` | id and path of Hank's gate note for the input | V2 for a red finding, V1 for a recon delta |
+| `gate_ref` | id and path of the gate record for the input | V2 for a red finding, V1 for a recon delta; for a promoted Graph note, its `t48u` MANIFEST row and Hank's daily note; for an incident gap list [PROPOSED], Hank's note accepting the IR handoff, which names the gap list's id and sha256 (Hood's message id instead when the incident concerns Hank) |
 | `log_source` | what telemetry the rule needs | say `not available today` when no such source exists |
 | `test_status` | `untested`, `passed`, `failed` | `untested` is the default |
 | `test_data` | path, sha256, Hood message id | `none` until Hood approves test data |
@@ -81,49 +81,42 @@ deploy: none
 
 # DET-YYYY-MM-DD-slug - <behaviour detected>
 
-## 1. Behaviour and input
-One sentence: what an observer sees, in which log source. Then the input: id, path, sha256, gate note.
-
-## 2. Rule (Sigma)
-(the rule, in a fenced yaml block)
-
-## 3. Other formats
-KQL or another format, only when a log platform is named. Otherwise: none.
-
-## 4. Test plan
-- Positive case: events that must match.
-- Negative case: benign look-alikes that must not match.
-- Data source, and who must approve it.
-- Pass criteria.
-
-## 5. Test results
-untested. (After an approved run: result file path, sha256, date, what matched, what did not.)
-
-## 6. False positives and tuning
-Known benign causes. What a tuner would change. Unknowns.
-
-## 7. Mappings
+## 1. Goal
+## 2. Categorisation
 | Framework | Name | Id | Source of the mapping |
 |---|---|---|---|
 | ATT&CK | <technique name> | unverified - needs source | |
 | D3FEND | <countermeasure name> | unverified - needs source | |
 | NIST CSF 2.0 | Detect | DE.CM or DE.AE | brief, pipeline Stage 6 |
 | ATLAS (AI-specific only) | <technique name> | unverified - needs source | |
+## 3. Strategy
+## 4. Technical context
+## 5. Blind spots and assumptions
+## 6. False positives and tuning
+## 7. Validation
+untested. (Test plan: positive case, benign case, data and its approval, pass criteria.)
+## 8. Priority
+## 9. Response
+(Sections 1 to 9: write each one with references/ads-record.md.)
 
-## 8. Evidence
+## 10. Rule (Sigma)
+(the rule, in a fenced yaml block; `scripts/sigma_lint.py` reads it from here)
+
+## 11. Other formats
+KQL or another format, only when a log platform is named. Otherwise: none.
+
+## 12. Input and evidence
+Input: id, path, sha256, gate record (`gate_ref`).
 | Claim | Artifact id | Path | sha256 |
 |---|---|---|---|
 
-## 9. Handoff
-Hank: gate V3. Cotton: <what to retest, or none>. Peggy: <summary line, or none>.
-
-## 10. Limits
-What this rule does not see. What was assumed. Nothing was deployed.
+## 13. Handoff
+Hank: gate V3. Cotton: <what to retest, or none>. Peggy: <summary line, or none>. Nothing was deployed.
 ```
 
 ## Sigma skeleton [PROPOSED]
 
-Field names follow the public Sigma rule specification as recalled here. They were not re-verified against the current specification: check it before a rule leaves the lane.
+Field names follow the public Sigma rule specification as recalled here. They were not re-verified against the current specification, and neither were the key list and value sets that `scripts/sigma_lint.py` checks: the pack holds no pinned copy of the specification, and Bill holds no web tool to read one. Until a copy is pinned (Phase C), a rule that leaves the lane says so in its section 4 (technical context).
 
 ```yaml
 title: <behaviour, short>
@@ -144,11 +137,11 @@ detection:
 falsepositives:
   - <known benign cause>
 level: <informational | low | medium | high | critical>
-tags: []
 ```
 
-- Sigma's own `status` is a different vocabulary from `detection_status`. Keep it at `experimental` while the detection is `candidate`.
-- `tags` stays empty until a technique id is carried from a sourced mapping.
+- Sigma's own `status` is a different vocabulary from `detection_status`. Keep it at `experimental` while the detection is `candidate` (`sigma_lint` SG11).
+- Leave `tags` out until a technique id is carried from a sourced mapping. Then write it as a block list, one `- ` line per tag: the lint refuses a flow list such as `[]`.
+- Filters are named selections, `filter_<reason>`, used as `and not filter_<reason>`, each with a row in section 6: [rule-quality-and-tuning.md](rule-quality-and-tuning.md), T3.
 - `selection` holds field names and match values taken from the cited evidence. Do not copy an attack string from a finding into a rule: match on the observable effect.
 
 ## KQL skeleton [PROPOSED]

@@ -46,7 +46,7 @@ Decision 4 in the brief names a future `{ENG}/purple/` holding `scale.md`, `INDE
 | `INDEX.md` | one row per case, with its control, its expectation, its review state and its regression flag |
 | `cases/PTC-YYYY-MM-DD-slug.md` | one case design each |
 
-Where the purple matrix lives is not recorded in the brief. Pack default: a section of `INDEX.md`, until Hood decides.
+Where the purple matrix lives is not recorded in the brief. Pack default until Hood decides: the matrix is one section of `{ENG}/purple/INDEX.md`, written by Hank. That is its only home in this pack.
 
 **Who writes what.** Undecided (R-2026-026). The fixture puts cases inside the suite folder, but `{WS}/` is Hank's lane in this pack and a bot never writes into another bot's lane. Pack default until Hood decides:
 
@@ -54,7 +54,7 @@ Where the purple matrix lives is not recorded in the brief. Pack default: a sect
 |---|---|---|
 | case design | Cotton | `{KB}/redteam/` |
 | detection expectation | Bill | `{KB}/blueteam/` |
-| `scale.md`, `INDEX.md`, the matrix | Hank (the brief proposes Hank for the matrix) | `{ENG}/purple/` |
+| `scale.md`, and `INDEX.md` with the matrix as one of its sections | Hank (the brief proposes Hank for the matrix) | `{ENG}/purple/` |
 | the copy of a case under `cases/` | Hank, after the design review passes, citing Cotton's file by id and sha256 | `{ENG}/purple/cases/` |
 
 The live design may give Cotton and Bill write access to the suite. If it does, the live design wins and this table is wrong.
@@ -143,7 +143,7 @@ An expectation is a prediction. It is never recorded as a detection result.
 | <technique class> | <catalog card slug, or none> | <ASI id> | PTC-YYYY-MM-DD-slug | <DET- id, or none yet> | fires inside <window> | not run | not run | none | <one line, with an owner> |
 ```
 
-[PROPOSED, 2026-12-10] The matrix rows are keyed on class, card slug, ASI id, case id, DET id and test state, so one card joins a plan line, a case and a detection ([tool catalog](../../../reference/tool-catalog/CONTEXT.md), PACK-49). The card slug is `none` for a class with no tool. The matrix stays Bill's live note in `{KB}/blueteam/`, and the card column adds no write path and no run. A card slug is a pointer, not a test: a row's test state comes from a cited result only.
+[PROPOSED, 2026-12-10] The matrix rows are keyed on class, card slug, ASI id, case id, DET id and test state, so one card joins a plan line, a case and a detection ([tool catalog](../../../reference/tool-catalog/CONTEXT.md), PACK-49). The card slug is `none` for a class with no tool. The matrix stays the section of `{ENG}/purple/INDEX.md` that Hank writes (see Who writes what). Bill's detection expectations stay in `{KB}/blueteam/` and the matrix cites them by `DET-` id. The card column adds no write path and no run. A card slug is a pointer, not a test: a row's test state comes from a cited result only.
 
 - "Last result" and "Last tier" stay `not run` until a run passes U0 and is scored.
 - The regression set is the rows with `Regression: yes`. The trigger is any model, prompt, tool or configuration change [OBSERVED: Cotton's standing instructions]. Who reports such a change to Cotton is not recorded in the brief.

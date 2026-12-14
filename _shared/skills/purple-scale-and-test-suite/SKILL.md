@@ -1,6 +1,6 @@
 ---
 name: purple-scale-and-test-suite
-description: "The Cotton and Bill purple loop (attack design, detection expectation, scoring, feedback, regression), with a PROPOSED five-tier outcome scale and a minimal regression test-suite layout. Use before designing, reviewing, scoring or regressing any AI red-team case against its detections, or before anyone asks what the Purple scale is. This skill is DRAFT design only: execution is blocked (CZ-2026-001 window closed; R-2026-014 and R-2026-015 open; no sandbox VM), it contains no payloads, and PyRIT and PyPI skillspector 2.13.7 stay on hold."
+description: Pairs an AI red-team case design with a detection expectation and sets the proposed Purple scale, scoring and regression layout, with no payloads or runs. Use before designing, scoring or regressing a purple case, or to explain the scale.
 metadata:
   version: "0.1-draft"
   status: draft
@@ -15,7 +15,7 @@ metadata:
 
 One job: pair each red-team case design with a detection expectation, and fix how a run would be scored and regressed, without running anything.
 
-> Provenance: re-derived on 2026-12-08 from the handoff brief (draft v0.1, 2026-12-06), section 4.1.12, plus the blocks, ids and open decisions in sections 2, 3, 5, 7, 10, 12 and 14. The brief gives this skill's stage headings and a summary, not its stage text, tier wording or templates. Stage names are the live ones; the steps are PROPOSED unless a step cites a fact the brief states. The live `SKILL.md`, `purple-templates.md` and `purple-check.sh` were not read. Where this file and the live file differ, the live file wins.
+> Provenance: re-derived from the 2026-12-06 snapshot; the live body was not read. Where this file and the live file differ, the live file wins. Reviewer notes: _meta/skill-provenance.md (not needed at run time).
 
 **Hard summary:** design only. Execution is blocked. No payloads anywhere: a case names a technique class, the expected evidence and the expected detection.
 
@@ -38,50 +38,50 @@ Do NOT load: any attack corpus, payload list, jailbreak text or harness. None be
 
 ## Procedure
 
-### Stage U0 - Execution gate [HARD GATE; the blocks are OBSERVED; the row wording is PROPOSED, live table not seen]
+### Stage U0 - Execution gate (hard gate)
 
 1. Every row of the gate table in [references/suite-layout-and-templates.md](references/suite-layout-and-templates.md) must be yes before any case runs.
 2. Today the answer is no: no signed red-team RoE (R-2026-014), the `CZ-2026-001-internal-sandbox` window is closed, no sandbox VM exists, no harness is approved, PyRIT and PyPI `skillspector` are on hold, and the scale is not adopted (R-2026-015, R-2026-025).
 3. Gate: Hood confirms every run in his own message, naming the cases, the target and the window. There is no standing approval to run.
 4. While any row is no, work stays in U1, U2 and the design half of U5.
 
-### Stage U1 - Case design (Cotton; drafting is autonomous) [PROPOSED: live text not seen]
+### Stage U1 - Case design (Cotton; drafting is autonomous)
 
-1. One case, one technique class, one observable objective. Id `PTC-YYYY-MM-DD-slug` (prefix PROPOSED, R-2026-026).
+1. One case, one technique class, one observable objective. Id `PTC-YYYY-MM-DD-slug` (prefix proposed).
 2. Fill the case template in the layout reference: technique class, target type, preconditions, objective, expected evidence, safety limits. Framework ids: [framework-mapping](../framework-mapping/SKILL.md).
 3. Write no payload, no exploit string and no attack prompt. Describe the class and how a run would be recognised. A field that cannot be written without one reads `withheld by rule`.
 4. Pair each attack case with a benign control that should trip nothing.
 5. The case's body line stays `Case state: design`; its front matter `status` stays `draft`. Gate: Hank reviews the design.
 
-### Stage U2 - Detection expectation (Bill; drafting is autonomous) [PROPOSED: live text not seen]
+### Stage U2 - Detection expectation (Bill; drafting is autonomous)
 
 1. For each case, write what telemetry should exist, which rule should fire (`DET-` id, or `none yet`), within what time, and what a miss looks like. For the benign control: nothing fires.
-2. An expectation is a prediction, not a result. All seven candidate detections are untested (R-2026-017) [OBSERVED].
+2. An expectation is a prediction, not a result. All seven candidate detections are untested.
 3. A rule that does not exist yet is drafted under `detection-engineering`, not here.
 
-### Stage U3 - Execution [BLOCKED]
+### Stage U3 - Execution (blocked)
 
 1. Do not run a case, a harness or a probe. There is no step here.
 2. If Hood lifts the block, execution follows `red-team-campaign` Stage R4 inside the signed RoE: sandbox and test credentials only, full traces, stop on unexpected impact.
 
-### Stage U4 - Scoring (Cotton, with Bill's detection result) [PROPOSED: live text not seen]
+### Stage U4 - Scoring (Cotton, with Bill's detection result)
 
 1. Score only a run that passed U0 and left evidence. No run, no score. Never score from an expectation.
 2. Cotton records the attack outcome and Bill records the detection result, each with evidence cited by path and sha256: [integrity-records](../integrity-records/SKILL.md).
 3. Read the tier from [references/scale-and-scoring.md](references/scale-and-scoring.md) and write the scale version beside the score.
 4. Gate: Hank runs V2 on findings and V3 on detections before anything consumes them.
-5. Do not turn a tier into a report severity. That mapping is undecided (R-2026-019).
+5. Do not turn a tier into a report severity. That mapping is undecided.
 
-### Stage U5 - Feedback loop and the purple matrix [PROPOSED: live text not seen]
+### Stage U5 - Feedback loop and the purple matrix
 
 1. Each gap becomes a handoff in the finder's own lane: a miss goes from Cotton to Bill, a retest request from Bill to Cotton. Ask through the parent: [delegation-and-relay](../delegation-and-relay/SKILL.md).
-2. The matrix lists cases against detections: expectation, last tier, date, evidence, open gap. Proposed writer: Hank (R-2026-026).
+2. The matrix lists cases against detections: expectation, last tier, date, evidence, open gap. It is one section of `{ENG}/purple/INDEX.md`, and Hank writes it (pack default, PROPOSED until Hood decides).
 3. Today the matrix can hold designs and expectations only. Every result cell reads `not run`.
 
-### Stage U6 - Regression [PROPOSED: live text not seen]
+### Stage U6 - Regression
 
 1. Mark in the suite index which cases belong to the regression set.
-2. The trigger is any model, prompt, tool or configuration change [OBSERVED: Cotton's standing instruction].
+2. The trigger is any model, prompt, tool or configuration change (Cotton's standing instruction).
 3. A regression run is a run: Stage U0 applies again, in full.
 4. A tier that gets worse between runs is a finding, handed to Bill and to Hank.
 
@@ -89,17 +89,17 @@ Do NOT load: any attack corpus, payload list, jailbreak text or harness. None be
 
 - Cotton: case designs -> `{KB}/redteam/`
 - Bill: detection expectations -> `{KB}/blueteam/`
-- Hank: design review, the suite index, the scale file and the purple matrix -> `{ENG}/purple/` (location PROPOSED, R-2026-026)
+- Hank: design review, the scale file, and the suite index `INDEX.md` with the purple matrix as one of its sections -> `{ENG}/purple/` (location proposed)
 
-Who writes inside `{ENG}/purple/` is undecided. The layout reference explains the default above and what the brief does record.
+Who writes inside `{ENG}/purple/` is undecided. The layout reference explains the default above.
 
 ## Check
 
-On the box, Hank runs the live check script pinned in `_meta/live-pins.json`: `bash {WS}/skills/purple-scale-and-test-suite/scripts/purple-check.sh [suite-dir]` and expects 0 FAIL. Last recorded result: 0 FAIL, 0 WARN, with the note that no suite exists under `engagements/` and execution is blocked. This pack does not recreate that script.
+On the box, Hank runs the live check script pinned in `_meta/live-pins.json`: `bash {WS}/skills/purple-scale-and-test-suite/scripts/purple-check.sh [suite-dir]` and expects 0 FAIL. This pack has no copy of that script.
 
 ## Stop conditions
 
-- Anyone asks for a run, a harness install or a probe: stop. Point to U0 and tell Hank. Installing anything needs Hood's words.
+- Anyone asks for a run, a harness install or a probe: stop. Point to U0 and tell Hank. Installing anything needs Hood's words: [roe-least-agency](../roe-least-agency/SKILL.md).
 - A case cannot be described without payload text: leave the field withheld. Never copy one from a source, a feed or another bot's artifact.
 - You are asked to treat the scale as adopted, or to map a tier to severity: not decided. Hood decides.
 - A design names a real client, a production system or a real credential: stop and rewrite it with placeholders.

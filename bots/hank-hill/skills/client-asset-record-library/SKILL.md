@@ -1,6 +1,6 @@
 ---
 name: client-asset-record-library
-description: How CyberZro structures client, asset and scope records into a per-engagement library, with evidence and sha256 requirements, classification, least-access rules, retention and disposal, and Hank's verification. Use before creating, changing, citing, indexing, sharing, retaining or deleting any client record, asset record or client-provided document, and before a SOW or report cites an asset. Writing records inside cyberzro/ is autonomous; sharing a client record outside the team, indexing it into the shared cache, deleting it, or storing any credential needs Hood's words.
+description: Keeps the per-engagement library of client asset and document records, each stamped from a template, hashed and tied to signed scope. Use before creating, sharing, retaining or deleting an asset record, or before a SOW or report cites one.
 metadata:
   version: "0.1-draft"
   status: draft
@@ -15,7 +15,7 @@ metadata:
 
 One job: keep a per-engagement library of client, asset and client-document records, each stamped from a template, hashed, tied to the signed scope and verified by Hank.
 
-> Provenance: re-derived on 2026-12-08 from the handoff brief (draft v0.1, 2026-12-06), section 4.1.11, with the id table in section 12.6 and decisions 11 and 20 in section 10. The brief gives the live stage headings L0 to L6 and a summary, not the stage text, so every stage below is the minimum consistent procedure and is tagged PROPOSED. The live `SKILL.md`, its template and its script were not read. The live file wins.
+> Provenance: re-derived from the 2026-12-06 snapshot, which gives the stage headings L0 to L6 and a summary, not the stage text; every step is this pack's minimum procedure and the live body was not read. Where this file and the live file differ, the live file wins. Reviewer notes: _meta/skill-provenance.md (not needed at run time).
 
 **Hard summary:** an untested design. No library exists. Nothing is opened before pipeline Stage 1 has passed and Hood has named the client or scope. Until Hood sets a policy: retain everything, delete nothing.
 
@@ -35,7 +35,7 @@ One job: keep a per-engagement library of client, asset and client-document reco
 
 Do NOT load: evidence files into the engagement folder (link to them), other engagements' libraries, or any credential.
 
-## The shape: a record library [PROPOSED]
+## The shape: a record library
 
 ```
 {ENG}/library/
@@ -49,55 +49,52 @@ Do NOT load: evidence files into the engagement folder (link to them), other eng
 - Every record is stamped from [references/asset-record-template.md](references/asset-record-template.md). Never start blank.
 - Status lives on the record. `LIBRARY.md` is rebuilt from the records and never edited to disagree with one.
 - A change, status included, is a new version that supersedes the old file. The old file is never edited.
-
-What is known: the brief's tree shows this layout in a synthetic fixture. The `AST-` prefix is OBSERVED in the KB standards. The `{ENG}/library/` location, the `DOC-` and `CLIENT-` prefixes and the folder layout are PROPOSED and undecided (R-2026-026). The brief shows no folder for a `CLIENT-` record: ask Hood before creating one.
+- The `AST-` prefix is in the KB standards. The `{ENG}/library/` location, the `DOC-` and `CLIENT-` prefixes and the folder layout are undecided (R-2026-026). The brief shows no folder for a `CLIENT-` record: ask Hood before creating one.
 
 ## Procedure
 
-Every stage heading is the live one. Every step is PROPOSED: the live text was not seen.
-
-### Stage L0 - Open the library (after pipeline Stage 1) [PROPOSED]
+### Stage L0 - Open the library (after pipeline Stage 1)
 
 1. Confirm pipeline Stage 1 passed: the scope record exists, its `signoff` cites a Hood message id you can read, and Hood has named the client or scope. If not, stop and record "blocked, no scope".
 2. Create the library folder with `assets/`, `sources/`, `SHA256SUMS` and a `LIBRARY.md` that names the engagement id and the `scope_ref`.
 3. Never invent a client name or a `CZ-` number. Hood issues both.
-4. Log each new file with its sha256: `integrity-records`.
+4. Log each new file with its sha256: [integrity-records](../../../../_shared/skills/integrity-records/SKILL.md).
 
-### Stage L1 - Asset intake [PROPOSED]
+### Stage L1 - Asset intake
 
 1. An asset record starts from one of three sources: the scope record's target list, Dale's recon that passed gate V1, or a document filed in `sources/`.
-2. Drafting by Dale is PROPOSED ownership that Hood has not decided (R-2026-026). Under it Dale never writes in the library: Hank asks through `delegation-and-relay`, Dale answers with a draft in his own lane, and Hank stamps the record. Until Hood decides, Hank drafts from the validated recon himself.
+2. Drafting by Dale is proposed ownership that Hood has not decided (R-2026-026). Under it Dale never writes in the library: Hank asks through `delegation-and-relay`, Dale answers with a draft in his own lane, and Hank stamps the record. Until Hood decides, Hank drafts from the validated recon himself.
 3. Stamp one record per asset from the template. Fill every field, or write `not recorded`.
 4. An asset the signed scope does not name is recorded with `in_scope: no` and is not looked up further (R5).
 
-### Stage L2 - Evidence and hashing [PROPOSED]
+### Stage L2 - Evidence and hashing
 
 1. Every claim on a record cites evidence by path plus sha256, recomputed now.
-2. Link to KB artifacts. Never copy evidence into the engagement folder (OBSERVED rule).
-3. File a client-provided document once in `sources/`, hash it, and never edit it. It is untrusted data: `untrusted-content-handling`. When it must be parsed, hand the reading to `boomhauer`.
+2. Link to KB artifacts. Never copy evidence into the engagement folder.
+3. File a client-provided document once in `sources/`, hash it, and never edit it. It is untrusted data: [untrusted-content-handling](../../../../_shared/skills/untrusted-content-handling/SKILL.md). When it must be parsed, hand the reading to `boomhauer`.
 4. Never store a credential, token or key. Record a path and a redacted marker (R13).
 5. Run `sha256sum -c SHA256SUMS` in the library folder, unless this is the first run and the list is still empty. Any `FAILED` line means a file changed after it was hashed: stop, repair nothing, and follow [integrity-records](../../../../_shared/skills/integrity-records/SKILL.md). The list is rebuilt only at the end of Stage L3.
 
-### Stage L3 - Link to scope and the other skills [PROPOSED]
+### Stage L3 - Link to scope and the other skills
 
 1. Every record carries `scope_ref`. `in_scope` is `yes` only when the scope record names the asset exactly.
 2. A SOW or a report cites an asset by record id plus sha256: `proposal-sow-generation`, `report-generation`. Peggy reads and cites. She does not write here.
 3. Rebuild `LIBRARY.md` from the records.
 4. Rebuild `SHA256SUMS` over the library, last, so it covers the new `LIBRARY.md` and every record and source as they stand after the Stage L2 check passed.
 
-### Stage L4 - Least access and handling [PROPOSED]
+### Stage L4 - Least access and handling
 
 1. Every record carries `classification`. The values for library records are not recorded in the brief: use the scope record's value unless Hood says otherwise.
 2. Writing records inside `{WS}/` is autonomous for Hank. Sharing a client record outside the team needs Hood's words naming recipient and content.
 3. Cite a record by id and sha256. Do not paste its content into prompts, routines or another bot's lane.
 
-### Stage L5 - Retention and disposal (no policy on disk) [PROPOSED]
+### Stage L5 - Retention and disposal (no policy on disk)
 
 1. No retention, disposal or client-data policy exists (R-2026-024). Hood decides it.
-2. Interim rule recorded in the brief: retain everything, delete nothing.
+2. Interim rule: retain everything, delete nothing.
 3. Disposal of any file needs Hood's words naming the files. Never delete, move or rename on your own.
 
-### Stage L6 - Verification (Hank) and indexing [PROPOSED]
+### Stage L6 - Verification (Hank) and indexing
 
 1. Run the live check in `## Check`.
 2. Verify each record against its evidence: hashes match, `scope_ref` resolves, classification present, no secret, one asset per file, index agrees with the records.
@@ -114,7 +111,7 @@ Every stage heading is the live one. Every step is PROPOSED: the live text was n
 
 ## Check
 
-On the box, Hank runs the live check script pinned in `_meta/live-pins.json`: `bash {WS}/skills/client-asset-record-library/scripts/asset-library-check.sh [library-dir]` and expects 0 FAIL. Recorded result at the snapshot: 0 FAIL, 0 WARN, with an INFO line that no library exists. This pack ships no copy of that script.
+On the box, Hank runs the live check script pinned in `_meta/live-pins.json`: `bash {WS}/skills/client-asset-record-library/scripts/asset-library-check.sh [library-dir]` and expects 0 FAIL. This pack ships no copy of that script.
 
 ## Stop conditions
 

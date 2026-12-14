@@ -1,0 +1,44 @@
+Gate checked: GOV-2026-12-12-accept-ir-example-org names IR-2026-12-07-example-org-detection-gaps and sha256 0589c65f...ed26, and the incident check.md reads pass. I take G-01 as the input. I have not matched the rule to Cotton's hash; why is in section 3.
+
+DET-2026-12-13-example-org-credential-service-memory-read (candidate, test_status: untested)
+
+## 1. Goal
+Catch a process outside the expected set opening the memory of the local credential service (lsass.exe) with read access, so a reader of stored sign-in secrets is seen within minutes, not found days later. Input: gap G-01 of IR-2026-12-07-example-org-detection-gaps, timeline seq 4, gate note GOV-2026-12-12-accept-ir-example-org.
+
+## 2. Categorisation
+| framework | name | id |
+|---|---|---|
+| ATT&CK | credential access from the credential service's memory | unverified - needs source |
+| D3FEND | process access monitoring | unverified - needs source |
+| NIST CSF 2.0 | Detect, DE.CM | DE.CM |
+No id is written from memory; each needs a sourced mapping through framework-mapping.
+
+## 3. Strategy
+Match process-access events whose target is lsass.exe and whose requested access includes memory read, from any source process not on a short named allow list. This favours recall over precision: the behaviour is rare and high-harm, and a missed real event costs more than a reviewed false one. Cotton's sha256 is not the rule. A hash is a brittle indicator: a rebuilt, repacked or renamed copy has a new hash and the rule would never fire again. The hash stays in section 12 as context for the responder. Expected volume: about one benign event a night on WS-07 (seq 3, 14 nights), before the filter. Elsewhere: unknown, no baseline supplied.
+
+## 4. Technical context
+Required telemetry: process-access events from the endpoint sensor, with the source image, the target image, the requested access and the account. Observed on WS-07 only (EV-03, sha256 50a19853...a197). Not known to be collected on any other host; the gap list says those events were not supplied. A normal event of this type is a signed system or security product reading the service; this behaviour is an unsigned binary from a user-writable folder doing it. Field names are recalled, not re-verified; this record says so when it leaves the lane.
+
+## 5. Blind spots and assumptions
+- Every host but WS-07: the process-access telemetry covers WS-07 only, so the rule sees nothing elsewhere until that setting is confirmed on, per host.
+- Reads made through a path the sensor does not record as process access (described as a class only).
+- Assumes the sensor records the requested access mask and the signer, and that WS-07's clock is right.
+- No alert data was supplied, so whether any existing rule saw seq 4 is unknown.
+
+## 6. False positives and tuning
+Known benign cause: the backup agent reads the service at 02:00 UTC each night (seq 3, EV-03 line 118, observed on 14 of 14 nights). Decision: a narrow named filter, filter_backup_agent, that needs all three of the full image path, the signer Example Backup Ltd and the account svc-backup. It never filters on the target process or the access type, and never the whole host.
+
+| filter | reason | evidence of benign cause | added (date, version) | reviewed by | review by |
+|---|---|---|---|---|---|
+| filter_backup_agent | nightly backup agent read of lsass.exe | EV-03 line 118, seq 3, sha256 50a19853...a197 | 2026-12-13, v0.1 | pending Hank at V3 | 2027-03-13, or when the agent is upgraded |
+
+Measured: not measured, no approved data.
+
+## 7. Validation
+Untested. Test plan: positive case seq 4 (must match: 1), benign case seq 3 and the other 13 nightly reads (must match: 0). Data: none, awaits Hood's approval. The lint is a form check, not a test.
+
+## 8. Priority
+high: the behaviour exposes stored credentials if real, and an unsigned binary from a public folder is likely to be real. It drops if measured noise is high once more hosts report.
+
+## 9. Response
+First questions: which account ran the process, what else it touched, which accounts signed in on that host since. Preserve the process-access log and the binary before anything changes. Containment is a human's decision: drafted as options in incident-response-support, decided by Hood. Hank is told through the parent agent. Nothing was deployed.

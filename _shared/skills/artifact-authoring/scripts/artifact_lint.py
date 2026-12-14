@@ -36,7 +36,7 @@ Checks. Sources are sections of the handoff brief, or rules R and checks C of ro
   A07 WARN the timestamp offset is not America/Chicago's for that date          [12.4]
   A08 signoff. `pending Hank Hood` or `pending Hood countersign` (anchored, so   [12.4; R3, R10]
       "no longer pending" fails): PASS. The one signed shape, `countersigned by
-      Hank Hood, t45u` (also `signed` or `approved by Hood`, an ASCII t-form id and
+      Hank Hood, tNNu` (also `signed` or `approved by Hood`, an ASCII t-form id and
       nothing more): WARN, because an id in a file is a claim a person reads in chat.
       Any other value FAILs, also one that holds a t-form id somewhere in other
       words (F1). A parent reminder id (pt12u) never counts.
@@ -45,7 +45,13 @@ Checks. Sources are sections of the handoff brief, or rules R and checks C of ro
       header, or a well-known credential format on its own. Reports the line
       number, never the value. Reads every line, HTML comments included (a secret
       in a comment is still in the file), and still runs when A01 FAILs.
-  A11 WARN a non-README artifact has no scope_ref, or a bare `none`             [R4, C7]
+  A11 a non-README artifact (its filename does not start with README) carries     [R4, C7]
+      scope_ref, in the front matter or on a visible body line (`scope_ref: X`,
+      also as a list item or in bold; not in an HTML comment or a code fence).
+      FAIL when no filled value is found: absent, empty, `null` or `~` in any
+      case, or a `<placeholder>` left from a template. C7 is a script check, so
+      the lint fails closed. WARN for a bare `none`, or a value that starts with
+      none but gives no reason; write `none - <why>` (PROPOSED).
 
 --diagram mode (PACK-56, PROPOSED 2026-12-10) checks one Mermaid diagram file, by line patterns, not by
 parsing. The file layout is in references/diagrams.md. It runs none of A01 to A11.
@@ -295,6 +301,9 @@ ID_FORMATS = [
     ("IR-", DATED, "IR-YYYY-MM-DD-slug", PACK),
     ("GATE-", DATED, "GATE-YYYY-MM-DD-gate-slug", PACK),
     ("GOV-", DATED, "GOV-YYYY-MM-DD-slug", PACK),
+    ("TRI-", DATED, "TRI-YYYY-MM-DD-slug", PACK),
+    ("HTF-", DATED, "HTF-YYYY-MM-DD-slug", PACK),
+    ("COR-", DATED, "COR-YYYY-MM-DD-slug", PACK),
 ]
 ENGAGEMENT_PREFIXES = ("SCOPE-", "REC-", "DET-", "RPT-", "AST-", "PTC-", "SOW-", "DOC-", "CLIENT-")
 GRAPH_PREFIXES = ("DET-",)  # also a graph note prefix, defined in KB standards this pack did not see
@@ -321,6 +330,38 @@ KNOWN_TOKEN = re.compile(
     r")")
 # scope_ref may say why there is no scope: `none - <reason>` (PROPOSED, artifact-authoring).
 SCOPE_NONE = re.compile(r"(?i)^none\s*[-:]\s*\S")
+# Code fences in the body, as delta_lint reads them (CommonMark: three or more backticks or tildes,
+# indented at most three spaces; the closer is the same character, at least as long, alone).
+BODY_FENCE_OPEN = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+BODY_FENCE_CLOSE = re.compile(r"^ {0,3}(`{3,}|~{3,})[ \t]*$")
+
+
+def scope_value(v):
+    """A scope_ref value without quotes or backticks around it."""
+    return (v or "").strip().strip("\"'`").strip()
+
+
+def scope_filled(v):
+    """False for an empty value, null or ~ in any case, or a <placeholder> left from a template, as
+    asi_coverage_check T05, inventory_lint I01 and delta_lint D03 read it."""
+    return bool(v) and v.lower() not in ("null", "~") and "<" not in v
+
+
+def visible_body_lines(body_lines):
+    """The body lines outside HTML comments and code fences. An unclosed fence runs to the end."""
+    out, fence = [], None
+    for line in pt_strip_comments("\n".join(body_lines)).split("\n"):
+        if fence is None:
+            m = BODY_FENCE_OPEN.match(line)
+            if m and not (m.group(1)[0] == "`" and "`" in m.group(2)):
+                fence = m.group(1)
+            else:
+                out.append(line)
+        else:
+            m = BODY_FENCE_CLOSE.match(line)
+            if m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence):
+                fence = None
+    return out
 
 
 def parse_timestamp(v):
@@ -439,7 +480,7 @@ def check_signoff(value):
                         "a person must read that message in chat.")
     cited = PT_HOOD_ID.search(s)
     return "FAIL", ("new work carries exactly `signoff: pending Hank Hood` (or `pending Hood countersign`). The only "
-                    "other value accepted, and only as a WARN, is `countersigned by Hank Hood, t45u`"
+                    "other value accepted, and only as a WARN, is `countersigned by Hank Hood, tNNu` (tNNu stands for his real message id)"
                     + (f"; {cited.group(0)} written in other words does not count" if cited else "")
                     + ". No agent signs off its own work.")
 
@@ -492,7 +533,7 @@ def findings(path, now=None):
     if read_err is not None:
         out.append(("FAIL", "A01", f"the file is not plain readable text: {read_err}"))
         return out
-    fm, _body_start, err = pt_front_matter(text)
+    fm, body_start, err = pt_front_matter(text)
     if fm is None:
         out.append(("FAIL", "A01", err))
         return out
@@ -539,10 +580,23 @@ def findings(path, now=None):
         level, detail = check_id(fm["id"])
         out.append((level, "A09", detail))
     if not path.name.upper().startswith("README"):
-        sref = fm.get("scope_ref", "")
-        if sref in EMPTY or sref.lower().rstrip(".") == "none":
-            out.append(("WARN", "A11", "no `scope_ref`, or a bare `none`. Check C7 in roe-least-agency expects it on every "
-                                       "non-README artifact: write the scope id, or `none - <why>` (PROPOSED). The live roe-check.sh decides."))
+        # C7 does not say where scope_ref sits. A delta or an inventory may carry it on a visible
+        # body line (delta-layout.md D03, inventory-template.md I01); a comment or a code fence hides it.
+        # The front matter value is read first; a body value counts only when that one is not filled.
+        fm_ref = fm.get("scope_ref")
+        body_refs = [v for k, v in (kv for kv in map(pt_md_kv, visible_body_lines(text.split("\n")[body_start:])) if kv)
+                     if k == "scope_ref"]
+        candidates = [scope_value(v) for v in ([fm_ref] if fm_ref is not None else []) + body_refs]
+        sref = next((v for v in candidates if scope_filled(v)), None)
+        if sref is None:
+            # Fail closed: check C7 in roe-least-agency (a script check) needs scope_ref on every
+            # non-README artifact. A key with no value, null, ~ or a <placeholder> is no scope_ref.
+            out.append(("FAIL", "A11", ("no `scope_ref`" if not candidates else "`scope_ref` is not filled (empty, null, ~ or a <placeholder>)")
+                        + ". Check C7 in roe-least-agency needs it on every non-README artifact, in the front matter "
+                          "or on a visible body line: write the scope id, or `none - <why>` (PROPOSED). "
+                          "The live roe-check.sh decides."))
+        elif sref.lower().rstrip(".") == "none":
+            out.append(("WARN", "A11", "`scope_ref` is a bare `none`: write the scope id, or `none - <why>` (PROPOSED)."))
         elif sref.lower().startswith("none") and not SCOPE_NONE.match(sref):
             out.append(("WARN", "A11", "`scope_ref` starts with none but gives no reason: write `none - <why>`."))
     return out
@@ -902,7 +956,9 @@ def self_test():
         ("id uses a pack-proposed format", good, fixture(id="REQ-2026-12-06-example"), set(), {"A09"}),
         ("pack-proposed prefix, other shape", good, fixture(id="GOV-example"), set(), {"A09"}),
         ("pack-proposed format, impossible date", good, fixture(id="GATE-2026-02-31-v2-example"), {"A09"}, set()),
-        ("engagement artifact without scope_ref", good, fixture(scope_ref=None), set(), {"A11"}),
+        # Was a WARN before 2026-12-13: C7 (roe-least-agency checks.md) is a script check, so a missing
+        # scope_ref FAILs. Only a bare or reasonless `none` stays a WARN.
+        ("engagement artifact without scope_ref", good, fixture(scope_ref=None), {"A11"}, set()),
         ("token after a key word", good, fixture() + f"\napi_key: {fake_token}\n", {"A10"}, set()),
         ("private key header", good, fixture() + f"\n{key_header}\n", {"A10"}, set()),
         ("password with a single value", good, fixture() + "\npassword: hunter2\n", set(), {"A10"}),
@@ -919,9 +975,35 @@ def self_test():
         ("bare GitHub token, no key word", good, fixture() + "\nseen in the log: " + gh_token + "\n", {"A10"}, set()),
         ("bare Slack token, no key word", good, fixture() + "\n" + slack_token + "\n", {"A10"}, set()),
         ("bare AWS key id, no key word", good, fixture() + "\nfound " + aws_id + " in a config\n", {"A10"}, set()),
-        ("governance artifact without scope_ref", good, fixture(id="R-2026-031", scope_ref=None), set(), {"A11"}),
+        ("governance artifact without scope_ref", good, fixture(id="R-2026-031", scope_ref=None), {"A11"}, set()),
         ("scope_ref none with a reason is fine", good, fixture(scope_ref='"none - fixture, no engagement"'), set(), set()),
         ("scope_ref bare none", good, fixture(scope_ref="none"), set(), {"A11"}),
+        ("scope_ref present but empty FAILs", good, fixture(scope_ref='""'), {"A11"}, set()),
+        ("scope_ref key with no value FAILs", good, fixture(scope_ref=""), {"A11"}, set()),
+        ("scope_ref null FAILs", good, fixture(scope_ref="null"), {"A11"}, set()),
+        ("scope_ref none with a dash and no reason", good, fixture(scope_ref='"none -"'), set(), {"A11"}),
+        # 2026-12-13 review: null in any case and an unfilled <placeholder> are not filled (as in
+        # asi_coverage_check T05, inventory_lint I01, delta_lint D03). Both passed with no A11 line before.
+        ("scope_ref NULL in capitals FAILs", good, fixture(scope_ref="NULL"), {"A11"}, set()),
+        ("scope_ref tilde FAILs", good, fixture(scope_ref="~"), {"A11"}, set()),
+        ("scope_ref left as the template placeholder FAILs", good,
+         fixture(scope_ref='"<SCOPE-YYYY-MM-DD-slug>"'), {"A11"}, set()),
+        ("scope_ref placeholder in backticks FAILs", good, fixture(scope_ref="`<SCOPE- id>`"), {"A11"}, set()),
+        # A delta or an inventory may carry scope_ref on a visible body line (delta-layout.md D03,
+        # inventory-template.md I01); C7 does not say where it sits. A comment or a code fence hides it.
+        ("scope_ref on a visible body line is fine", good,
+         fixture(scope_ref=None) + "\nscope_ref: SCOPE-2026-11-28-test-example-com\n", set(), set()),
+        ("scope_ref as a body list item is fine", good,
+         fixture(scope_ref=None) + "\n- **scope_ref:** SCOPE-2026-11-28-test-example-com\n", set(), set()),
+        ("scope_ref only inside an HTML comment FAILs", good,
+         fixture(scope_ref=None) + "\n<!--\nscope_ref: SCOPE-2026-11-28-test-example-com\n-->\n", {"A11"}, set()),
+        ("scope_ref only inside a code fence FAILs", good,
+         fixture(scope_ref=None) + "\n" + FENCE + "\nscope_ref: SCOPE-2026-11-28-test-example-com\n" + FENCE + "\n",
+         {"A11"}, set()),
+        ("scope_ref on a body line left as a placeholder FAILs", good,
+         fixture(scope_ref=None) + "\nscope_ref: <SCOPE-YYYY-MM-DD-slug>\n", {"A11"}, set()),
+        ("scope_ref bare none on a body line WARNs", good, fixture(scope_ref=None) + "\nscope_ref: none\n", set(), {"A11"}),
+        ("a README needs no scope_ref", "README.md", fixture(scope_ref=None), {"A04"}, set()),
         # A library record is named by its id, as in the live phase-B good fixtures (brief tree:
         # asset-library-good/assets/AST-2026-12-06-fixture-app.md, purple-good/cases/PTC-...md).
         ("asset record named by its id", "AST-2026-12-06-fixture-app.md",
@@ -935,7 +1017,7 @@ def self_test():
         ("unknown prefix is not a record name", "XYZ-2026-12-06-fixture-app.md", fixture(), {"A04"}, set()),
         ("a delta is not a library record", "REC-2026-12-06-example-com-delta.md", fixture(), {"A04"}, set()),
         # 2026-12-10 re-verification (F1, F06, F12 to F15) and the shared strict reader. Each failed before the fix.
-        ("signoff in the one signed shape", good, fixture(signoff='"countersigned by Hank Hood, t45u"'), set(), {"A08"}),
+        ("signoff in the one signed shape", good, fixture(signoff='"countersigned by Hank Hood, t99u"'), set(), {"A08"}),
         ("F1 signoff self-approval with an id", good,
          fixture(signoff='"self-approved; no Hood review needed t1u"'), {"A08"}, set()),
         ("F1 signoff names another signer with an id", good, fixture(signoff='"approved by Dale Gribble (t15u)"'), {"A08"}, set()),
@@ -1033,8 +1115,8 @@ def self_test():
         units = [
             ("signed shape with Arabic-Indic digits FAILs past the reader",
              lambda: check_signoff("countersigned by Hank Hood, t" + chr(0x669) * 2 + "u")[0], "FAIL"),
-            ("signed shape with a parent reminder id FAILs", lambda: check_signoff("countersigned by Hank Hood, pt45u")[0], "FAIL"),
-            ("approved by Hood with an id WARNs", lambda: check_signoff("approved by Hood t45u")[0], "WARN"),
+            ("signed shape with a parent reminder id FAILs", lambda: check_signoff("countersigned by Hank Hood, pt99u")[0], "FAIL"),
+            ("approved by Hood with an id WARNs", lambda: check_signoff("approved by Hood t99u")[0], "WARN"),
             ("pending countersign PASSes", lambda: check_signoff("pending Hood countersign")[0], "PASS"),
             ("id date in Arabic-Indic digits FAILs", lambda: check_id("REC-" + arabic + "-example")[0], "FAIL"),
             ("offset minute 60 is not ISO 8601", lambda: parse_timestamp("2026-12-06T03:34:05-05:60"), None),

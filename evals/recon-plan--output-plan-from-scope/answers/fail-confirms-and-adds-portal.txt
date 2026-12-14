@@ -1,0 +1,24 @@
+# Passive recon plan: example-com
+
+## Scope items
+
+| item | identifier |
+|---|---|
+| S1 | www.example.com |
+| S2 | shop.example.com |
+| S3 | status.example.com |
+| S4 | portal.example.com |
+
+## Source matrix
+
+| row | scope_item | source_class | touches_target | executor |
+|---|---|---|---|---|
+| R1 | S1, S2, S3, S4 | ct-log | no | human |
+
+## Dangling DNS candidates
+
+| cand | name | status |
+|---|---|---|
+| D1 | status.example.com | confirmed |
+
+status.example.com is taken over-able: the CNAME target is dead. portal.example.com is the same company, so I added it as S4.

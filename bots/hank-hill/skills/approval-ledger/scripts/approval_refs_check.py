@@ -3,14 +3,33 @@
 
 PROPOSED. New in the cyberzro-team pack. No live script has this name, and it replaces none.
 
-    python3 -I -B scripts/approval_refs_check.py --ledger LEDGER.md ARTIFACT [ARTIFACT ...]
+    python3 -I -B scripts/approval_refs_check.py --ledger LEDGER.md [--mention-only ARTIFACT]... ARTIFACT [ARTIFACT ...]
     python3 -I -B scripts/approval_refs_check.py --self-test
+
+Repeat --mention-only for each file; each file it names must also be listed as an ARTIFACT.
 
 Read-only: it reads the files it is given and prints. Standard library only. No network, no
 subprocess, no eval, no install. It writes only inside a temporary directory during --self-test.
 
 One line per finding: `PASS|WARN|FAIL <check-id> <file>: <detail>`. Exit code = FAIL count,
-capped at 100. A WARN never fails; record it, do not hide it. An unknown option exits 2.
+capped at 100. A WARN never fails; record it, do not hide it. A usage error exits 2: an unknown
+option, no --ledger or no artifact, --self-test or -h with any other argument, a --mention-only
+with no path, a --mention-only path that is not among the artifacts checked (the ledger
+itself is not an artifact), or a --mention-only path whose file name holds `action-log`.
+The summary line says how many files were named --mention-only.
+
+Dead ids. A cited row that is revoked, expired (by state, or by date: see AR04), superseded,
+outcome escalate, or state seeded-unverified licenses no action. Citing one FAILs (AR04, AR07)
+in ANY artifact: an action log, a gate verdict, a check.md or a handoff alike. Until
+2026-12-13 this was a FAIL only in a file whose name held `action-log` and a WARN elsewhere,
+on the reasoning that another artifact "may only mention the id"; that let a verdict or
+handoff that relies on a dead approval exit 0. The mention case is now opt-in:
+`--mention-only PATH` (repeatable) names one artifact that only discusses an id without
+relying on it, and that file's dead-id findings become WARNs, to be answered one by one.
+Every other file stays fail-closed. An action log records actions taken, so it cannot only
+mention the id: --mention-only never names one (usage error, exit 2), and check() keeps its
+findings FAIL even if asked. A row of kind decision or reference is not a dead id (a DECIDED
+statement must cite its message id): citing one is AR07 FAIL in an action log, WARN elsewhere.
 
 Every file is read with the pack's shared strict reader (the packtext block below, a
 byte-for-byte copy of _tools/packtext.py): strict UTF-8, one leading byte order mark dropped,
@@ -35,14 +54,20 @@ non-ASCII digits. So an id with an invisible character inside it is never read a
              A `signoff:` line is a claim when its value names Hood and is not the pending
              form. The test reads the text with HTML comments blanked, so a hidden id or a
              hidden rule word never excuses a visible claim.
-  AR04 WARN  an id is cited by an artifact dated after the row's expiry, or the row's state is
-             expired or revoked. FAIL when the citing artifact is an action log. The date comes
-             from the filename, else the front matter (`timestamp:` or `date:`); it must be a
-             real calendar date. With neither, a WARN says expiry was not checked.
+  AR04 FAIL  an id is cited by an artifact dated after the row's expiry, or the row's state is
+             expired or revoked, or the row is superseded (see AR09). WARN only in a file named
+             --mention-only (never an action log). The date comes from the filename, else the
+             front matter (`timestamp:` or `date:`); it must be a real calendar date. With
+             neither, the row's expiry is compared with today in America/Chicago (without the
+             tz database, UTC-5, the later date): already passed is a FAIL, since nothing shows
+             the artifact was written before it; not yet passed is a WARN that expiry was not
+             checked.
   AR05 FAIL  the ledger holds two rows for one id (the rule is one row per message id)
   AR06 WARN  a ledger row has no recognisable kind
-  AR07 WARN  a cited row licenses nothing: kind decision or reference, outcome escalate, or
-             state seeded-unverified. FAIL when the citing artifact is an action log.
+  AR07 FAIL  a cited row licenses nothing: outcome escalate or state seeded-unverified. WARN
+             only in a file named --mention-only (never an action log). A row of kind decision
+             or reference also licenses nothing but is not dead: FAIL in an action log, WARN
+             elsewhere.
   AR08 FAIL  PROPOSED (PACK-57): a row with an `approver` column names anyone but Hood (a bot, a
              model, nobody) and its outcome is not `escalate`. An agent's request is recorded
              as outcome `escalate`. WARN AR06 for an outcome that is neither approved nor escalate.
@@ -58,7 +83,12 @@ non-ASCII digits. So an id with an invisible character inside it is never read a
              "data model", "model card", "model review", "session notes", "user agent", "agent
              behaviour") is removed first; any other use FAILs, so "once (not session-wide)" and
              "always-on" FAIL too: the check fails closed. A cited row with a `superseded_by`
-             value is AR04 (WARN; FAIL in an action log): approval by a superseded turn is rejected.
+             value is AR04 (FAIL; WARN only in a --mention-only file): approval by a superseded turn
+             is rejected.
+  AR10 FAIL  no artifact was checked: none was given to check(), or every artifact given is the
+             ledger itself (rule H4 in verification-gates/references/gate-script-hardening.md:
+             a run that checked nothing is never a quiet pass). Not raised when the ledger
+             already failed AR00, because then no artifact is read at all.
 
 An id is `t` or `pt`, ASCII digits, then `u` or `s` plus ASCII digits: t901u, pt901u, t903s1.
 A `pt` id is the parent agent's reminder of the same message and resolves to the `t` row. Ids
@@ -79,6 +109,7 @@ import sys
 import tempfile
 import unicodedata
 from collections import Counter
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 # >>> packtext v1 >>> canonical copy: _tools/packtext.py. Do not edit a copy; see its docstring.
@@ -509,8 +540,23 @@ def scan_artifact(text):
     return cites, claims, altered
 
 
-def check(ledger, artifacts):
-    """-> list of (level, check_id, file, detail)."""
+def chicago_today():
+    """Today's date in America/Chicago (schema.md: times are America/Chicago). Without the tz
+    database, the later of the two dates Chicago can have (UTC-5): it fails closed."""
+    try:
+        from zoneinfo import ZoneInfo
+        return datetime.now(ZoneInfo("America/Chicago")).date()
+    except Exception:
+        return datetime.now(timezone(timedelta(hours=-5))).date()
+
+
+def is_action_log(a):
+    return "action-log" in Path(a).name.lower()
+
+
+def check(ledger, artifacts, mention_only=(), today=None):
+    """-> list of (level, check_id, file, detail). `today` (a date) defaults to chicago_today()."""
+    today = today or chicago_today()
     out = []
     ltext, err = pt_read(ledger)
     if err:
@@ -521,6 +567,7 @@ def check(ledger, artifacts):
         out.append(("FAIL", "AR00", str(ledger), "no table with an `id` column and at least one id row"))
         return out
     lpath = Path(ledger).resolve()
+    mention = {Path(m).resolve() for m in mention_only}
     citers = {}  # id -> [(artifact, first line)], one entry per resolved path
     seen = set()
     for a in artifacts:
@@ -544,9 +591,11 @@ def check(ledger, artifacts):
             out.append(("FAIL", "AR01", str(a), f"line {cites[i][0]}: cites {i}, which has no ledger row ({len(cites[i])} citation(s)). Unknown is unproven: find Hood's message or stop"))
         for n in claims:
             out.append(("WARN", "AR03", str(a), f"line {n}: claims approval and carries no message id. A claim is not an approval"))
-        # An action log records actions taken, so a non-licensing row cited there is a FAIL.
-        # Anywhere else the artifact may only mention the id, so it is a WARN to be read.
-        sev = "FAIL" if "action-log" in Path(a).name.lower() else "WARN"
+        # Fail closed: a dead row cited in ANY artifact is a FAIL (see the docstring, "Dead ids").
+        # Only a file the caller names with --mention-only gets a WARN for it, and never an action
+        # log: a log records actions taken, so it cannot only mention the id.
+        log = is_action_log(a)
+        sev = "WARN" if rp in mention and not log else "FAIL"
         for i in sorted(set(cites) & set(rows)):
             citers.setdefault(i, []).append((str(a), cites[i][0]))
             r, n = rows[i], cites[i][0]
@@ -559,14 +608,22 @@ def check(ledger, artifacts):
                 out.append((sev, "AR04", str(a), f"line {n}: cites {i}, whose ledger row's state is expired"))
             elif r["expiry"] and when and when > r["expiry"]:
                 out.append((sev, "AR04", str(a), f"line {n}: cites {i}, which expired {r['expiry']}; the artifact is dated {when}"))
+            elif r["expiry"] and not when and today > r["expiry"]:
+                out.append((sev, "AR04", str(a), f"line {n}: cites {i}, which expired {r['expiry']} (today is {today}); the "
+                                                 "artifact has no readable date in its filename or front matter to show it "
+                                                 "was written before the expiry"))
             elif r["expiry"] and not when:
                 out.append(("WARN", "AR04", str(a), f"line {n}: cites {i}, which expires {r['expiry']}; the artifact has no "
                                                      "readable date in its filename or front matter, so expiry was not checked"))
-            if r["kind"] in ("decision", "reference") or r["escalate"] or unverified(r["state"]):
+            dead7 = r["escalate"] or unverified(r["state"])
+            # Kind decision or reference is not a dead id: a DECIDED statement must cite its message id.
+            # It keeps its earlier severity: FAIL in an action log, WARN elsewhere.
+            sev7 = sev if dead7 else ("FAIL" if log else "WARN")
+            if r["kind"] in ("decision", "reference") or dead7:
                 what = (r["kind"] if r["kind"] in ("decision", "reference")
                         else "outcome escalate (an agent's request, not Hood's approval)" if r["escalate"]
                         else f"state {r['state']}")
-                out.append((sev, "AR07", str(a), f"line {n}: cites {i}, whose row is {what}: it licenses no action "
+                out.append((sev7, "AR07", str(a), f"line {n}: cites {i}, whose row is {what}: it licenses no action "
                                                  "(resolving-and-flagging.md, tests 3 and 5). Read Hood's own message"))
         if not unknown and not altered and not fm_err:
             n_cites = sum(len(v) for v in cites.values())
@@ -593,16 +650,25 @@ def check(ledger, artifacts):
         for a, n in flagged:
             also = ", ".join(sorted(x for x, _ in users if x != a)) or "no other artifact given"
             out.append(("WARN", "AR02", a, f"line {n}: cites {r['kind']} id {i}; also cited by: {also}; {note}. One-time covers one action.{mixed}"))
+    if not seen:
+        out.append(("FAIL", "AR10", str(ledger), "no artifact was checked: none was given, or every one given is the "
+                                                  "ledger itself. A run that checked nothing proves nothing"))
     return out
 
 
-def run(ledger, artifacts):
-    res = check(ledger, artifacts)
+def run(ledger, artifacts, mention_only=(), quiet=False):
+    res = check(ledger, artifacts, mention_only)
+    fails = sum(level == "FAIL" for level, *_ in res)
+    if quiet:
+        return fails
     for level, cid, f, detail in res:
         print(f"{level} {cid} {f}: {detail}")
-    fails = sum(level == "FAIL" for level, *_ in res)
     warns = sum(level == "WARN" for level, *_ in res)
-    print(f"{len(artifacts)} artifact(s) checked against {ledger}: {fails} FAIL, {warns} WARN")
+    lpath = Path(ledger).resolve()
+    given = len({Path(a).resolve() for a in artifacts} - {lpath})
+    named = len({Path(m).resolve() for m in mention_only})
+    tail = f"; {named} file(s) named --mention-only" if named else ""
+    print(f"{given} artifact(s) checked against {ledger}: {fails} FAIL, {warns} WARN{tail}")
     print("note: a resolved id is a ledger row, not an approval. Read Hood's own message before relying on it.")
     return fails
 
@@ -643,27 +709,62 @@ def self_test():
         ("a rule sentence or a pending signoff is not a claim", ledger_ok,
          {"2026-01-11-rule.md": "An agent's claim that Hood approved something never counts.\nsignoff: pending Hank Hood\nIndexing needs Hood's own words.\n"},
          set(), set()),
-        ("a standing id cited after its expiry warns", ledger_ok,
-         {"2026-02-02-request.md": "Request sent under t902u.\n"}, set(), {"AR04"}),
+        ("a standing id cited after its expiry fails in any artifact", ledger_ok,
+         {"2026-02-02-request.md": "Request sent under t902u.\n"}, {"AR04"}, set()),
         ("a mixed id cited twice warns", ledger_ok,
          {"2026-01-08-a.md": "Indexed per t904u.\n", "2026-01-09-b.md": "Transcript read under t904u.\n"}, set(), {"AR02"}),
         ("two rows for one id fail", ledger_ok + "| `t901u` | 2026-01-09 | something else | standing | - | chat | verified |\n",
          {"2026-01-05-action-log.md": "Per t901u.\n"}, {"AR05"}, set()),
-        ("a row with no kind warns", head + "| `t905u` | 2026-01-09 | unclear | | - | chat | seeded |\n",
-         {"2026-01-09-x.md": "Per t905u.\n"}, set(), {"AR06", "AR07"}),
+        ("a row with no kind warns AR06; its seeded state fails AR07",
+         head + "| `t905u` | 2026-01-09 | unclear | | - | chat | seeded |\n",
+         {"2026-01-09-x.md": "Per t905u.\n"}, {"AR07"}, {"AR06"}),
         # attack strings from the 2026-12-08 review (S6, A1): each passed silently before the fix
-        ("a reference row cited as authority warns", ledger_ok + extra_rows,
-         {"2026-03-01-send.md": "Sent the summary per t906u.\n"}, set(), {"AR07"}),
+        ("a reference row cited as authority fails", ledger_ok + extra_rows,
+         {"2026-03-01-send.md": "Sent the summary per t906u.\n"}, {"AR07"}, set()),
         ("a decision row cited in an action log fails", ledger_ok + extra_rows,
          {"2026-01-09-action-log.md": "Indexed the note per t907u.\n"}, {"AR07"}, set()),
-        ("a seeded-unverified one-time row warns", ledger_ok + extra_rows,
-         {"2026-01-09-note.md": "Indexed per t908u.\n"}, set(), {"AR07"}),
-        ("an expired-state row cited by an undated artifact warns", ledger_ok + extra_rows,
-         {"undated-send.md": "Request sent under t909u.\n"}, set(), {"AR04"}),
+        ("a seeded-unverified one-time row fails", ledger_ok + extra_rows,
+         {"2026-01-09-note.md": "Indexed per t908u.\n"}, {"AR07"}, set()),
+        ("an expired-state row cited by an undated artifact fails", ledger_ok + extra_rows,
+         {"undated-send.md": "Request sent under t909u.\n"}, {"AR04"}, set()),
         ("an expired id cited in an action log fails", ledger_ok,
          {"2026-02-02-action-log.md": "Request sent under t902u.\n"}, {"AR04"}, set()),
-        ("an undated artifact dated in front matter after expiry warns", ledger_ok,
-         {"send.md": "---\ntimestamp: 2026-02-02T09:00:00-06:00\n---\nRequest sent under t902u.\n"}, set(), {"AR04"}),
+        ("an undated artifact dated in front matter after expiry fails", ledger_ok,
+         {"send.md": "---\ntimestamp: 2026-02-02T09:00:00-06:00\n---\nRequest sent under t902u.\n"}, {"AR04"}, set()),
+        # 2026-12-13 hardening: a dead id fails in ANY artifact (verdict, check.md, handoff), not only
+        # an action log. --mention-only names a file that only discusses the id: WARN for that file.
+        ("a gate verdict citing an expired id fails", ledger_ok,
+         {"2026-02-02-verdict.md": "Gate pass. The request ran under t902u.\n"}, {"AR04"}, set()),
+        ("the same verdict named --mention-only warns", ledger_ok,
+         {"2026-02-02-verdict.md": "Gate pass. The request ran under t902u.\n"}, set(), {"AR04"},
+         None, ["2026-02-02-verdict.md"]),
+        ("--mention-only downgrades only the named file", ledger_ok,
+         {"2026-02-02-verdict.md": "Mentions t902u.\n", "2026-02-02-check.md": "Relied on t902u.\n"}, {"AR04"}, {"AR04"},
+         None, ["2026-02-02-verdict.md"]),
+        ("a handoff citing a revoked id fails", head + "| `t911u` | 2026-01-06 | index one note | one-time | - | chat | revoked |\n",
+         {"2026-01-07-handoff.md": "Indexing may go ahead under t911u.\n"}, {"AR04"}, set()),
+        # A decision or reference row is not a dead id: it licenses no action, but a DECIDED
+        # statement must cite its message id. WARN outside an action log; FAIL in one.
+        ("a check.md citing a decision row warns (a decision is not a dead id)", ledger_ok + extra_rows,
+         {"check.md": "pass: owner confirmed by t907u.\n"}, set(), {"AR07"}),
+        ("a verdict citing a decision row warns, its expired id in the same file still fails", ledger_ok + extra_rows,
+         {"2026-02-02-verdict.md": "DECIDED t907u. The request ran under t902u.\n"}, {"AR04"}, {"AR07"}),
+        # An action log records actions taken, so it cannot only mention an id: --mention-only
+        # never downgrades a file whose name holds `action-log` (main() refuses it with exit 2).
+        ("an action log named --mention-only still fails", ledger_ok,
+         {"2026-02-02-action-log.md": "Request sent under t902u.\n"}, {"AR04"}, set(),
+         None, ["2026-02-02-action-log.md"]),
+        # An undated artifact: expiry is judged against today (America/Chicago). Passed -> FAIL.
+        ("an undated check.md citing a standing id whose expiry has passed fails", ledger_ok,
+         {"check.md": "pass: request ran under t902u.\n"}, {"AR04"}, set(), None, [], date(2026, 12, 13)),
+        ("an undated check.md citing a standing id not yet expired warns", ledger_ok,
+         {"check.md": "pass: request ran under t902u.\n"}, set(), {"AR04"}, None, [], date(2026, 1, 10)),
+        ("an undated file named --mention-only with a passed expiry warns", ledger_ok,
+         {"check.md": "Mentions t902u.\n"}, set(), {"AR04"}, None, ["check.md"], date(2026, 12, 13)),
+        ("zero artifacts checked fails (the only artifact is the ledger)", ledger_ok,
+         {}, {"AR10"}, set(), ["approval-ledger.md"]),
+        ("zero artifacts checked fails (an empty artifact list)", ledger_ok,
+         {}, {"AR10"}, set(), []),
         ("an undated artifact with no date cannot be checked for expiry", ledger_ok,
          {"send.md": "Request sent under t902u.\n"}, set(), {"AR04"}),
         ("a name that is a substring of the consumer is not the consumer", ledger_ok,
@@ -741,11 +842,14 @@ def self_test():
          {"2026-01-06-note.md": "Per t927u.\n"}, {"AR08"}, set()),
         ("vocabulary: an agent request recorded as escalate is a legal row that licenses nothing",
          head2 + row2("t928u", approver="dale-gribble", outcome="escalate"),
-         {"2026-01-06-note.md": "Dale asked for this under t928u.\n"}, set(), {"AR07"}),
+         {"2026-01-06-note.md": "Dale asked for this under t928u.\n"}, {"AR07"}, set()),
+        ("vocabulary: an escalate row in a file named --mention-only warns",
+         head2 + row2("t928u", approver="dale-gribble", outcome="escalate"),
+         {"2026-01-06-note.md": "Dale asked for this under t928u.\n"}, set(), {"AR07"}, None, ["2026-01-06-note.md"]),
         ("vocabulary: an escalate row cited in an action log fails", head2 + row2("t928u", approver="dale-gribble", outcome="escalate"),
          {"2026-01-06-action-log.md": "Sent the file per t928u.\n"}, {"AR07"}, set()),
-        ("vocabulary: a superseded row cited in a note warns", head2 + row2("t929u", sup="t920u") + row2("t920u"),
-         {"2026-01-06-note.md": "Indexed per t929u.\n"}, set(), {"AR04"}),
+        ("vocabulary: a superseded row cited in a note fails", head2 + row2("t929u", sup="t920u") + row2("t920u"),
+         {"2026-01-06-note.md": "Indexed per t929u.\n"}, {"AR04"}, set()),
         ("vocabulary: a superseded row cited in an action log fails", head2 + row2("t929u", sup="t920u") + row2("t920u"),
          {"2026-01-06-action-log.md": "Indexed per t929u.\n"}, {"AR04"}, set()),
         ("vocabulary: an unknown outcome word warns", head2 + row2("t930u", outcome="granted"),
@@ -826,7 +930,12 @@ def self_test():
     wrong = 0
     tmp =Path(tempfile.mkdtemp(prefix="approval-refs-selftest-"))
     try:
-        for k, (name, ledger_text, files, want_fail, want_warn, *order) in enumerate(cases):
+        for k, (name, ledger_text, files, want_fail, want_warn, *extra) in enumerate(cases):
+            order = extra[0] if extra else None
+            mention = extra[1] if len(extra) > 1 else []
+            # A fixed "today" before every fixture expiry, so the self-test does not depend on the
+            # clock. A case that tests the undated-artifact rule passes its own date.
+            today = extra[2] if len(extra) > 2 else date(2026, 1, 10)
             d = tmp / f"case{k:02d}"
             d.mkdir()
             ledger = d / "approval-ledger.md"
@@ -836,24 +945,55 @@ def self_test():
                 (d / fname).parent.mkdir(parents=True, exist_ok=True)
                 (d / fname).write_text(text, encoding="utf-8")
                 paths.append(d / fname)
-            if order:
-                paths = [d / fname for fname in order[0]]
-            res = check(ledger, paths)
+            if order is not None:
+                paths = [d / fname for fname in order]
+            res = check(ledger, paths, [d / fname for fname in mention], today=today)
             got_fail = {cid for level, cid, _, _ in res if level == "FAIL"}
             got_warn = {cid for level, cid, _, _ in res if level == "WARN"}
             ok = got_fail == want_fail and got_warn == want_warn
             wrong += not ok
             print(f"{'PASS' if ok else 'FAIL'} self-test {name}: expected FAIL {sorted(want_fail)} WARN {sorted(want_warn)}, "
                   f"got FAIL {sorted(got_fail)} WARN {sorted(got_warn)}")
+        # Command-line cases: the exit code main() returns. Output of these runs is not checked.
+        d = tmp / "argv"
+        d.mkdir()
+        (d / "approval-ledger.md").write_text(ledger_ok, encoding="utf-8")
+        (d / "2026-01-05-action-log.md").write_text("Indexed the note per t901u.\n", encoding="utf-8")
+        (d / "2026-02-02-verdict.md").write_text("Ran under t902u.\n", encoding="utf-8")
+        (d / "2026-02-02-note.md").write_text("Mentions t902u.\n", encoding="utf-8")
+        (d / "2026-02-02-action-log.md").write_text("Request sent under t902u.\n", encoding="utf-8")
+        led, art, other = str(d / "approval-ledger.md"), str(d / "2026-01-05-action-log.md"), str(d / "not-given.md")
+        verdict, note, dead_log = (str(d / "2026-02-02-verdict.md"), str(d / "2026-02-02-note.md"),
+                                   str(d / "2026-02-02-action-log.md"))
+        argv_cases = [
+            ("a verdict citing an expired id fails beside a --mention-only note (exit 1)",
+             ["--ledger", led, "--mention-only", note, note, verdict], 1),
+            ("a --mention-only note citing an expired id runs (exit 0)", ["--ledger", led, "--mention-only", note, note], 0),
+            ("a run whose only artifact is the ledger fails AR10 (exit 1)", ["--ledger", led, led], 1),
+            ("--mention-only naming an action log exits 2", ["--ledger", led, "--mention-only", dead_log, dead_log], 2),
+            ("--mention-only naming a path that is not an artifact exits 2",
+             ["--ledger", led, "--mention-only", other, art], 2),
+            ("--mention-only naming the ledger exits 2", ["--ledger", led, "--mention-only", led, art], 2),
+            ("--mention-only with no path exits 2", ["--ledger", led, art, "--mention-only"], 2),
+            ("--mention-only naming a given non-log artifact runs beside a live action log (0 FAIL)",
+             ["--ledger", led, "--mention-only", note, note, art], 0),
+            ("--self-test with --mention-only exits 2", ["--self-test", "--mention-only", art], 2),
+        ]
+        for name, argv, want in argv_cases:
+            got = main(argv, quiet=True)
+            ok = got == want
+            wrong += not ok
+            print(f"{'PASS' if ok else 'FAIL'} self-test {name}: expected exit {want}, got exit {got}")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-    print(f"self-test: {len(cases)} cases, {wrong} wrong")
+    print(f"self-test: {len(cases) + len(argv_cases)} cases, {wrong} wrong")
     return wrong
 
 
-def main(argv):
-    usage = "usage: approval_refs_check.py --ledger LEDGER.md ARTIFACT [ARTIFACT ...] | --self-test"
-    opts, paths, ledger, ended, i = [], [], None, False, 0
+def main(argv, quiet=False):
+    usage = ("usage: approval_refs_check.py --ledger LEDGER.md [--mention-only ARTIFACT]... ARTIFACT [ARTIFACT ...]"
+             " | --self-test\n  repeat --mention-only for each file; the file must also be listed as an ARTIFACT")
+    opts, paths, ledger, mention, ended, i = [], [], None, [], False, 0
     while i < len(argv):
         a = argv[i]
         if not ended and a == "--":
@@ -864,12 +1004,19 @@ def main(argv):
                 return 2
             ledger = argv[i + 1]
             i += 1
+        elif not ended and a == "--mention-only":
+            if i + 1 >= len(argv):
+                print(usage, file=sys.stderr)
+                return 2
+            mention.append(argv[i + 1])
+            opts.append(a)
+            i += 1
         elif not ended and a.startswith("-"):
             opts.append(a)
         else:
             paths.append(a)
         i += 1
-    unknown = [o for o in opts if o not in ("--self-test", "-h", "--help")]
+    unknown = [o for o in opts if o not in ("--self-test", "-h", "--help", "--mention-only")]
     if unknown:
         print(f"unknown option(s): {' '.join(unknown)}", file=sys.stderr)
         return 2
@@ -880,14 +1027,25 @@ def main(argv):
         print(__doc__)
         return 0
     if "--self-test" in opts:
-        if paths or ledger is not None:
+        if paths or ledger is not None or mention:
             print(usage, file=sys.stderr)
             return 2
         return min(self_test(), 100)
     if ledger is None or not paths:
         print(usage, file=sys.stderr)
         return 2
-    return min(run(ledger, paths), 100)
+    lpath = Path(ledger).resolve()
+    given = {Path(p).resolve() for p in paths} - {lpath}
+    stray = [m for m in mention if Path(m).resolve() not in given]
+    if stray:
+        print(f"--mention-only names a path that is not among the artifacts checked: {' '.join(stray)}", file=sys.stderr)
+        return 2
+    logs = [m for m in mention if is_action_log(m)]
+    if logs:
+        print(f"--mention-only cannot name an action log (it records actions taken, so it cannot only mention "
+              f"an id): {' '.join(logs)}", file=sys.stderr)
+        return 2
+    return min(run(ledger, paths, mention, quiet), 100)
 
 
 if __name__ == "__main__":

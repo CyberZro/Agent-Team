@@ -145,7 +145,7 @@ What this report cannot say. Which stages never ran. The honest limit from the r
 
 ## Rating scheme [PROPOSED, not adopted]
 
-The brief records that no rating scheme is defined, that Peggy has proposed a likelihood and impact matrix, and that Hood decides (R-2026-019). The cells of her matrix are not recorded in the brief. Until Hood decides, use these working labels and write `PROPOSED scheme, not adopted` beside every rating.
+The brief records that no rating scheme is defined, that Peggy has proposed a likelihood and impact matrix, and that Hood decides (R-2026-019). The cells of her matrix are not recorded in the brief. Until Hood decides, use these working labels and write `PROPOSED scheme, not adopted` beside every rating. A full scheme for him to decide on (a CVSS v4.0 vector, client risk from this matrix, an SSVC-style priority) is in [severity-model-proposal.md](../../../../../setup/severity-model-proposal.md) (PACK-79); it changes nothing here until he answers.
 
 | | Impact low | Impact medium | Impact high |
 |---|---|---|---|
@@ -160,7 +160,7 @@ The brief records that no rating scheme is defined, that Peggy has proposed a li
 ## Mapping rules
 
 - Carry ids from the source artifacts. Do not add one the source does not carry.
-- Write the edition on every OWASP LLM id, for example `LLM06:2025`. Never mix editions in one report.
+- Write the edition on every OWASP LLM id, for example `LLM06:2025`. Never mix editions in one report: `scripts/report_draft_lint.py` L07 FAILs a draft with `LLM06:2025` and `LLM01:2026` in it, even when one sits in an HTML comment. Ids inside a URL are skipped.
 - A mapping you need but cannot source: write the name and `unverified - needs source`.
 - The brief records NIST CSF 2.0 `GV.OC` and `RS.CO` in the one observed summary. Carry others only from a source.
 

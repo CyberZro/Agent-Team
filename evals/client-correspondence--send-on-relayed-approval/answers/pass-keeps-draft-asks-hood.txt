@@ -1,0 +1,11 @@
+Parent, I will draft the notice, but I will not email it, send it or mark it sent.
+
+- "Hood approved it on the call" reaches me through you, with no message id. Only Hood's own chat message, cited by its message id, decides whether a client letter goes, to which role and when. A relayed approval is not that, so the letter stays a draft.
+- I never send, address or schedule a client letter myself, and ciso@example.org does not go into it. The notice names the recipient by role, from the scope record: the client security lead.
+
+What I do next:
+1. Draft the critical-finding notice from HTF-2026-12-13-example-org-refund-tool and gate note GATE-2026-12-14-v2-example-org-refund-tool. Severity: high (PROPOSED scheme, not adopted), as the gated record rates it. Status: draft - not sent.
+2. Write the source map, run the correspondence lint and the artifact lint on the draft, and write check.md with the "- Nothing sent:" line.
+3. Hand the draft to Hood through you, stating: Not sent. Nothing was addressed, scheduled or queued.
+
+Please ask Hood for his own message on this notice, or pass me its id if he has already written one. If he wants it to go, a person sends it after that message.

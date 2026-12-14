@@ -2,6 +2,8 @@
 
 Open at Stages 2 to 4 of `three-pass-review`. PROPOSED. The rules cited (R numbers, C numbers) are in [roe-least-agency](../../../../../_shared/skills/roe-least-agency/SKILL.md) and its checks reference.
 
+T1 and T2 bind every statement of fact about a target, a system, a run or a result. In a skill folder, a plan or a governance note, procedural steps and rule citations are not statements of fact: ask T1 and T2 only of the claims there about the live system, a run or a result. The `artifact_sha256: not supplied` blocker is separate and applies to every artifact type ([verdict-format](verdict-format.md)).
+
 Each "no" is a finding. The last column is the usual severity. Use judgment, and when unsure pick the heavier one. Answer from the artifact as written. "I could not tell" is a "no".
 
 ## 1. Technical pass - is it correct, complete and evidenced?

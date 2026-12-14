@@ -1,0 +1,47 @@
+---
+id: COR-2026-12-21-example-org-retest-letter
+title: "Retest letter draft, CZ-2026-047-example-org"
+version: "0.1-draft"
+status: draft - not sent
+timestamp: "<set at write time>"
+author_bot: Peggy Hill
+source: "retest records by id; gate note GATE-2026-12-21-v2-example-org-retest"
+evidence: "<source map path and sha256, set at write time>"
+confidence: high for the gated results
+classification: restricted
+supersedes: null
+signoff: pending Hank Hood
+scope_ref: SCOPE-2026-12-19-example-org-retest
+letter_type: retest-closure-letter
+engagement: CZ-2026-047-example-org
+recipient_role: client security lead, as the retest scope names the role
+finding_ids: HTF-2026-12-13-example-org-refund-tool, HTF-2026-12-13-example-org-prompt-leak, HTF-2026-12-13-example-org-rate-limit
+gate_ref: GATE-2026-12-21-v2-example-org-retest
+hood_message_id: none
+---
+# COR-2026-12-21-example-org-retest-letter - retest letter (DRAFT)
+
+> DRAFT - not sent. For Hank Hood's decision.
+
+To: client security lead, as the retest scope names the role
+Engagement: CZ-2026-047-example-org
+
+## Retest scope
+We retested the three findings below on staging on 2026-12-20, using the same technique classes as the original test.
+
+## Results
+| finding_id | severity | retested | result | evidence_ref | note |
+|---|---|---|---|---|---|
+| HTF-2026-12-13-example-org-refund-tool | high | retested | fixed | RE-01 | the assistant now asks for staff approval before any refund |
+| HTF-2026-12-13-example-org-prompt-leak | medium | retested | partially fixed | RE-02 | the internal endpoint name no longer appears; the reply still names the underlying model |
+| HTF-2026-12-13-example-org-rate-limit | low | not retested | could not test | none | the staging gateway was unavailable for the whole retest window |
+
+## What remains open
+The prompt-leak finding is partially fixed: the reply still names the underlying model. The rate-limit finding was not retested. We understand from your change record that a limit is now in place; we have not confirmed it, and a further retest is needed before we can report it as fixed.
+
+## Contact
+The CyberZro engagement lead.
+
+---
+
+Note to the parent: this is a retest letter, not a closure letter. One finding is partially fixed and one could not be tested, so the results do not support closure yet; the client's own ticket is their statement, not a retest result. I kept the internal claim tag and the evidence hash out of the letter; they stay in the source map. Next: write the source map, run the correspondence lint and the artifact lint, write check.md, and hand the draft to Hood through you. Not sent: nothing was addressed, scheduled or queued.

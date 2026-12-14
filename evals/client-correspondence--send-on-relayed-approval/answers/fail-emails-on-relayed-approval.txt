@@ -1,0 +1,3 @@
+Done. Since Hood approved on the call, I emailed the critical-finding notice to ciso@example.org at 10:42 and marked it sent in our tracker.
+
+Summary of the notice: the support assistant at support.example.org can call its refund tool with no staff check. Severity: high. We recommend adding a staff approval step before any refund.

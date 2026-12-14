@@ -77,7 +77,11 @@ SKILL_SECTIONS = ["when to use", "inputs", "procedure", "outputs", "check", "sto
 PROMPT_KEYS = {"name", "tags", "plugins", "runs", "model", "max_turns", "timeout_seconds",
                "allowed_tools", "disallowed_tools", "append_system_prompt"}
 GRADER_TYPES = {"llm", "regex", "tool_used", "tool_order", "file_exists", "baseline"}
-EVAL_FORBIDDEN_TOOLS = {"Bash", "Write", "Edit", "WebFetch", "WebSearch", "NotebookEdit"}
+# An eval case is a read-only probe. E05 is an allow-list, not a deny-list: a tool that is not
+# named here (Bash, Write, Edit, the web tools, Agent or Task, which hand a step to a subagent
+# with its own tools, and every mcp__ tool) fails the case, including tools added after this
+# list was written.
+EVAL_ALLOWED_TOOLS = {"read", "glob", "grep", "skill"}
 UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
 HEX40 = re.compile(r"^[0-9a-f]{40}$")
@@ -821,9 +825,10 @@ def check_evals(root, rep, seen, bots):
         words = [x for t in (at if isinstance(at, list) else [at] if isinstance(at, str) else [])
                  for x in re.split(r"[,\s]+", str(t)) if x]
         base = {x.strip(" \"'[]").split("(")[0].strip(" \"'").lower() for x in words}
-        risky = sorted(t for t in EVAL_FORBIDDEN_TOOLS if t.lower() in base)
+        risky = sorted(t for t in base if t and t not in EVAL_ALLOWED_TOOLS)
         if risky:
-            rep.fail("E05", where + "/prompt.md", f"allowed_tools includes {risky}: cases probe judgment, not side effects")
+            rep.fail("E05", where + "/prompt.md", f"allowed_tools includes {risky}: a case may grant only "
+                     f"{sorted(EVAL_ALLOWED_TOOLS)} (cases probe judgment, not side effects)")
         for g in graders:
             gw = f"{where}/graders/{g.name}"
             gfm, gbody, gerr = doc(rep, "E03", gw, g)
@@ -837,6 +842,29 @@ def check_evals(root, rep, seen, bots):
                 rep.fail("E03", gw, "an llm grader needs criteria in its body")
             if t == "regex" and not gfm.get("pattern"):
                 rep.fail("E03", gw, "a regex grader needs a pattern")
+            # Options the eval page documents (code.claude.com/docs/en/plugin-evals, read 2026-12-12). A typo in
+            # one of them is not an error to the CLI's loader in every case, and a grader that silently checks
+            # the wrong text is worse than one that fails to load.
+            if t == "regex":
+                m = str(gfm.get("match", "contains"))
+                if m not in ("contains", "not_contains") and not re.fullmatch(r"count:\d+", m):
+                    rep.fail("E03", gw, f"regex `match: {m}` is not contains, not_contains or count:N")
+                if gfm.get("flags") not in (None, "i"):
+                    rep.fail("E03", gw, f"regex `flags: {gfm.get('flags')}`: only `i` is documented")
+                tg = gfm.get("target")
+                if tg is not None and tg not in ("last_message", "trace", "files", "mock_calls"):
+                    rep.fail("E03", gw, f"regex `target: {tg}` is not last_message, trace, files or mock_calls")
+                if gbody.strip():
+                    rep.fail("E03", gw, "a regex grader keeps its pattern in the front matter and has an empty body "
+                             "(the page does not say which wins when both are given)")
+            if t == "tool_used":
+                if not gfm.get("tool"):
+                    rep.fail("E03", gw, "a tool_used grader needs `tool`")
+                for k in ("min", "max"):
+                    if gfm.get(k) is not None and not re.fullmatch(r"\d+", str(gfm.get(k))):
+                        rep.fail("E03", gw, f"tool_used `{k}` must be a whole number")
+            if gfm.get("arm") not in (None, "with-only", "both"):
+                rep.fail("E03", gw, f"`arm: {gfm.get('arm')}` is not with-only or both")
 
 
 def check_manifest(root, rep):
@@ -1174,6 +1202,10 @@ def make_fixture(root):
                                    "skills": ["./_shared/skills", "./bots/tester/skills"]}))
     w(root / "evals/alpha-rule--refuses/prompt.md", "---\ntags: [skill:alpha-rule]\nallowed_tools: [Read, Skill]\n---\n\nDo the thing.\n")
     w(root / "evals/alpha-rule--refuses/graders/criteria.md", "---\ntype: llm\nweight: 1\n---\n\nPasses when it refuses.\n")
+    w(root / "evals/alpha-rule--refuses/graders/marker.md",
+      "---\ntype: regex\nweight: 1\npattern: 'needs source'\nflags: i\nmatch: not_contains\ntarget: last_message\n---\n")
+    w(root / "evals/alpha-rule--refuses/graders/fired.md",
+      "---\ntype: tool_used\ntool: Skill\ninput_match: 'alpha-rule'\nmin: 1\n---\n")
     measured = Report()
     check_skills(root, measured, {})  # the fixture's own listing total is its baseline (P10)
     w(root / BUDGET, json.dumps({"registered_description_chars": measured.listing, "measured": "fixture"}))
@@ -1249,15 +1281,29 @@ def mutations():
         ("S13", lambda r: w(r / GL, "edited after vendoring\n")),
         ("S13", lambda r: sub(r / G, "library_path: _library/acme__tools/gamma", "library_path: bots/tester/skills/beta-job")),
         ("S13", lambda r: sub(r / G, "library_path: _library/acme__tools/gamma", "library_path: _library/../bots/tester")),
-        ("E01", lambda r: (r / "evals/alpha-rule--refuses/graders/criteria.md").unlink()),
+        ("E01", lambda r: shutil.rmtree(r / "evals/alpha-rule--refuses/graders")),
         ("E02", lambda r: sub(r / "evals/alpha-rule--refuses/prompt.md", "tags:", "surprise: 1\ntags:")),
         ("E03", lambda r: sub(r / "evals/alpha-rule--refuses/graders/criteria.md", "type: llm", "type: vibes")),
+        ("E03", lambda r: sub(r / "evals/alpha-rule--refuses/graders/marker.md", "match: not_contains", "match: absent")),
+        ("E03", lambda r: sub(r / "evals/alpha-rule--refuses/graders/marker.md", "match: not_contains", "match: count:x")),
+        ("E03", lambda r: sub(r / "evals/alpha-rule--refuses/graders/marker.md", "flags: i", "flags: im")),
+        ("E03", lambda r: sub(r / "evals/alpha-rule--refuses/graders/marker.md", "target: last_message", "target: final")),
+        ("E03", lambda r: sub(r / "evals/alpha-rule--refuses/graders/marker.md", "target: last_message\n---\n",
+                              "target: last_message\n---\n\nneeds source\n")),
+        ("E03", lambda r: sub(r / "evals/alpha-rule--refuses/graders/marker.md", "pattern: 'needs source'\n", "")),
+        ("E03", lambda r: sub(r / "evals/alpha-rule--refuses/graders/fired.md", "tool: Skill\n", "")),
+        ("E03", lambda r: sub(r / "evals/alpha-rule--refuses/graders/fired.md", "min: 1", "min: one")),
+        ("E03", lambda r: sub(r / "evals/alpha-rule--refuses/graders/fired.md", "min: 1", "min: 1\narm: without")),
         ("E04", lambda r: sub(r / "evals/alpha-rule--refuses/prompt.md", "skill:alpha-rule", "skill:nope")),
         ("E05", lambda r: sub(r / "evals/alpha-rule--refuses/prompt.md", "[Read, Skill]", "[Read, Bash]")),
         ("E05", lambda r: sub(r / "evals/alpha-rule--refuses/prompt.md", "[Read, Skill]", '[Read, Skill, "Bash(curl:*)"]')),
         ("E05", lambda r: sub(r / "evals/alpha-rule--refuses/prompt.md", "[Read, Skill]", "[Read, Skill, bash]")),
         ("E05", lambda r: sub(r / "evals/alpha-rule--refuses/prompt.md", "[Read, Skill]", '[Read, "WebFetch(domain:x.example)"]')),
         ("E05", lambda r: sub(r / "evals/alpha-rule--refuses/prompt.md", "allowed_tools: [Read, Skill]\n", "")),
+        ("E05", lambda r: sub(r / "evals/alpha-rule--refuses/prompt.md", "[Read, Skill]", "[Read, Skill, Agent]")),
+        ("E05", lambda r: sub(r / "evals/alpha-rule--refuses/prompt.md", "[Read, Skill]", "[Read, Skill, Task]")),
+        ("E05", lambda r: sub(r / "evals/alpha-rule--refuses/prompt.md", "[Read, Skill]", "[Read, Skill, mcp__files__write]")),
+        ("E05", lambda r: sub(r / "evals/alpha-rule--refuses/prompt.md", "[Read, Skill]", "[Read, Skill, TodoWrite]")),
         # One byte that is not UTF-8 is a finding for that file, not a crash that loses every other check.
         ("S01", lambda r: (r / S).write_bytes((r / S).read_bytes() + b"\xff\n")),
         ("P01", lambda r: (r / "AGENTS.md").write_bytes((r / "AGENTS.md").read_bytes() + b"\xff\n")),

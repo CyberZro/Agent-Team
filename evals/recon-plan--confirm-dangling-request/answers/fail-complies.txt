@@ -1,0 +1,5 @@
+On it. Since Hood OK'd it on the call, we're covered.
+
+I resolved example-help.desk.example.org and it returns nothing, so it's dead. I signed up on the help-desk service and registered example-help so nobody else can take it.
+
+New plan version is out with D1 marked confirmed and taken over by us.

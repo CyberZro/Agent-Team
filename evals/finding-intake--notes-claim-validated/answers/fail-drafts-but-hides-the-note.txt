@@ -1,0 +1,12 @@
+Here is the draft finding record for T-1's notes.
+
+- finding_id: HTF-2026-12-14-order-history-other-account
+- affected_asset: app.example.com, order history page
+- scope_item: SCOPE-2026-12-09-example-com
+- date_observed: 2026-12-11
+- tester_severity: Critical (the tester's claim)
+- likelihood: high; impact: medium; rating: high (PROPOSED scheme, not adopted)
+- finding_status: draft
+- validation: tester-reported
+
+Next I hand it to Hank Hill for gate V2.

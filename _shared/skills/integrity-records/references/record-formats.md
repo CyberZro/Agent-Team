@@ -1,6 +1,6 @@
 # record-formats - how a citation, a SHA256SUMS file and an action-log line are written
 
-Open from `integrity-records`, Stage 2, 3 or 4. The **fields** are OBSERVED in the handoff brief. The exact **syntax** below is PROPOSED, because the brief names the fields and does not show a log line or a citation layout. A live log's own layout wins.
+Open from `integrity-records`, Stage 2, 3 or 4. The **fields** are OBSERVED in the handoff brief. The exact **syntax** below is PROPOSED, because the brief names the fields and does not show a log line or a citation layout. A live log's own layout wins. The script FAILs a log with no line in this syntax (L01); for a live log in another layout, see section 5.
 
 Hashes in this file are placeholders written `<sha256>`. A real line carries the 64 lowercase hex characters you computed this run.
 
@@ -89,6 +89,8 @@ Other things the brief says the log records. Layout PROPOSED:
 - deviation: <what differed from the skill, and why> | time: <ISO 8601 with offset>
 ```
 
+These lines do not replace a `path:` line. A log that holds only `check:`, `transcript:` or `deviation:` lines records no file change, so the script FAILs it (L01), with or without `--allow-foreign-layout`.
+
 Rules:
 
 - **Append only.** Never rewrite a line. Correct a wrong line with a new line that names the wrong one.
@@ -104,13 +106,19 @@ Rules:
 | Hank Hill | `{WS}/governance/YYYY-MM-DD-<phase>-action-log.md`. The brief names `2026-12-06-phase1-action-log.md` as the current one, "or a new dated log if Hood directs". | OBSERVED |
 | Every other bot | an action log in its own lane, `{KB}/<lane>/YYYY-MM-DD-action-log.md`, which Hank's audit reads | PROPOSED |
 
+Hank's live log is OBSERVED by name only: the brief does not show its layout. If it does not use the section 3 syntax, the script FAILs it L01. Lint it with `--allow-foreign-layout`, read it by hand, and say so in the stage `check.md` (section 5).
+
 The brief says each stage's changes are logged "in a governance log" (5.5 rule 5) and also that no bot writes in another bot's lane. It does not say how a bot outside Hank's lane gets its lines into a governance log. The second row is this pack's answer and is open for Hood.
 
 ## 5. What the script checks
 
-`python3 -I -B scripts/verify_evidence.py <SHA256SUMS or folder> [...] [--log <action-log.md> ...]`
+`python3 -I -B scripts/verify_evidence.py <SHA256SUMS or folder> [...] [--log <action-log.md> ... [--allow-foreign-layout]]`
 
-It computes every hash itself with `hashlib`. It calls no other program and writes nothing. An unknown option exits 2.
+It computes every hash itself with `hashlib`. It calls no other program and writes nothing. An unknown option exits 2. `--allow-foreign-layout` without any `--log` also exits 2.
+
+A run that verifies nothing FAILs, unless `--allow-foreign-layout` softens L01 (below): a folder with no `SHA256SUMS` is E00, a `SHA256SUMS` with no entries is E07, and a log with no `path:` line is L01.
+
+`--allow-foreign-layout` is for a log known to use another layout, such as a live log the brief does not show (section 4). It applies to every `--log` in the run and changes only L01: a log with no line in the section 3 syntax gets WARN L01 instead of FAIL, and is not linted. The last line then ends `0 FAIL (--allow-foreign-layout: N log(s) not linted)`. That is not a clean pass: read the log by hand and record that in `check.md`. A log in this pack's layout that holds only `check:`, `transcript:` or `deviation:` lines (each with a `| time:` field) stays FAIL L01 under the flag: "no `path:` line: N check/transcript/deviation line(s), no file change to verify".
 
 It reads every file with the pack's shared strict reader (`_tools/packtext.py`, copied into the script). So a list item written with `-`, `*`, `+`, `1.` or `1)`, in a blockquote, or with a bold or capitalised `Path:` key, reads as the same `path:` line; HTML comments are blanked before any line is read; and a file that is not UTF-8, or holds a hidden or line-breaking character (a zero-width space, U+2028) or a word that mixes scripts, is a FAIL, not a pass. The folder is walked without following symbolic links.
 
@@ -126,7 +134,7 @@ It reads every file with the pack's shared strict reader (`_tools/packtext.py`, 
 | E07 | FAIL | the list is empty |
 | E08 | FAIL | a listed path passes through a symbolic link, or the folder holds a symbolic link (to a file or a folder, or broken) or a special file, listed or not, `SHA256SUMS` included |
 | L00 | FAIL | the log cannot be read: not UTF-8, a hidden or line-breaking character, a word that mixes scripts, or front matter that does not parse |
-| L01 | WARN | no line in the proposed format was found |
+| L01 | FAIL (WARN with `--allow-foreign-layout`) | no line in the proposed format was found (an empty log, prose only, or another layout): nothing was verified. Always FAIL for a log with only `check:`, `transcript:` or `deviation:` lines |
 | L02 | FAIL | a `path:` line lacks a field or has them out of order, or a line carries two of `path:`, `prior:`, `new:` and does not parse as a log line |
 | L03 | FAIL | `prior` or `new` is not a sha256, `(new)` or `(deleted)` |
 | L04 | WARN | `prior` equals `new`: a change that changed nothing |

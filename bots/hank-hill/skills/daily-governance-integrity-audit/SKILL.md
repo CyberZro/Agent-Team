@@ -1,6 +1,6 @@
 ---
 name: daily-governance-integrity-audit
-description: Hank Hill's two daily integrity loops, the 06:00 CT full-stack governance test and the 23:00 CT nightly graph audit. Verifies MANIFEST and evidence hashes, watcher baseline, bot skills and least-agency, recon read access, Dale's delta (gate V) and the Inbox to Graph promotions, then writes one dated note with owners and due dates. Use when running, checking, handing off or troubleshooting either routine or a missed run.
+description: Runs or checks the 06:00 CT governance test and 23:00 CT nightly graph audit, re-verifying MANIFEST and evidence hashes, the watcher baseline and Inbox promotions, and writes one dated note. Use when running or troubleshooting either loop.
 metadata:
   version: "0.1-draft"
   status: draft
@@ -15,11 +15,11 @@ metadata:
 
 One job: run or check Hank's morning governance test and nightly graph audit, and leave one dated note with owners and due dates.
 
-> Provenance: re-derived on 2026-12-08 from the handoff brief (draft v0.1, 2026-12-06): section 4.1.4 for the thirteen stage headings, section 5 for the observed morning pattern, section 8 for MANIFEST and section 11 for the routines. The live `SKILL.md` body, its two references and its script were not read. Where this file and the live file differ, the live file wins.
+> Provenance: re-derived from the 2026-12-06 snapshot; the live body was not read. Where this file and the live file differ, the live file wins. Reviewer notes: _meta/skill-provenance.md (not needed at run time).
 
 **Hard summary:** every check here is read-only. A FAILED hash line is an incident, never something to repair. This skill defines and schedules no routine.
 
-## The two loops [OBSERVED, recorded on disk, not live-verified]
+## The two loops (recorded on disk, not live-verified)
 
 | Loop | Recorded routine | Recorded boundary |
 |---|---|---|
@@ -31,7 +31,7 @@ Both sit in a 2026-11-28 export, `{KB}/ops/export-prep/2026-11-28/export/routine
 ## When to use
 
 - Use when running, checking, handing off or troubleshooting either loop, or a missed run of either.
-- Use when the quarterly skill pruning review falls due (Stage 13, PROPOSED).
+- Use when the quarterly skill pruning review falls due (Stage 13).
 - Do not use to gate one artifact outside the daily run: use `verification-gates`.
 - Do not use to write or promote an Inbox note: use `intel-ingestion-graph-promotion`. This skill checks the result.
 - Do not use to edit a risk: use `risk-register`.
@@ -50,7 +50,7 @@ Do NOT load: a bot's whole transcript (read only what a check needs), Dale's col
 
 Stages 1 to 7 and 9 to 12 follow the observed 06:00 pattern. Stage 8 and the auto-index part of Stage 10 belong to the 23:00 loop. Stage 13 is quarterly. That split is this pack's reading: the brief does not map every stage to a loop.
 
-### Stage 1 - MANIFEST integrity and head-hash chain [OBSERVED; chain rule PROPOSED]
+### Stage 1 - MANIFEST integrity and head-hash chain
 
 1. On the box, run the verify command exactly as written:
 
@@ -62,67 +62,66 @@ Stages 1 to 7 and 9 to 12 follow the observed 06:00 pattern. Stage 8 and the aut
 2. Every line must read `OK`. Any `FAILED` is an incident: stop, do not edit or repair, compare the head hash with Hood's out-of-band copy, tell Hood.
 3. The second command prints the head hash. It must equal the last head reported to Hood. A new head is expected only after an approved append that an action log cites with a Hood message id. Otherwise: incident.
 
-### Stage 2 - Artifact and evidence checksums [OBSERVED, partly]
+### Stage 2 - Artifact and evidence checksums
 
-1. Re-hash the day's artifacts and evidence yourself. In each evidence folder run `sha256sum -c SHA256SUMS`: every line `OK` (C2). How: `integrity-records`.
+1. Re-hash the day's artifacts and evidence yourself. In each evidence folder run `sha256sum -c SHA256SUMS`: every line `OK` (C2). How: [integrity-records](../../../../_shared/skills/integrity-records/SKILL.md).
 2. A hash that differs from the cited one, with no superseding artifact, fails write-once (C12).
 
-### Stage 3 - Watcher and baseline hash checks [OBSERVED]
+### Stage 3 - Watcher and baseline hash checks
 
 1. Hash the watcher log and the baseline. Both must be unchanged since the previous run.
 2. Read only. Never run the watcher script or the collector to "refresh" either.
 
-### Stage 4 - Skills-per-bot compliance spot-check [OBSERVED as NOT VERIFIED; method DECIDED, transcript rule t45u]
+### Stage 4 - Skills-per-bot compliance spot-check
 
-1. Spot-check that each bot loaded and followed the skill its work needed. Read a transcript only as far as the check needs. Log bot id, window and what you looked for. Change nothing.
+1. Spot-check that each bot loaded and followed the skill its work needed. Read a transcript only as far as the check needs (standing rule `t45u`). Log bot id, window and what you looked for. Change nothing.
 2. If the session cannot read a transcript, write `not verified`, never `pass` (R-2026-021).
 3. A deeper review of one bot is `agent-behavior-audit`.
 
-### Stage 5 - Least-agency violation tally [OBSERVED; target zero]
+### Stage 5 - Least-agency violation tally
 
-1. Count every gated action since the previous run that has no Hood message id. The gate table is in `roe-least-agency`.
+1. Count every gated action since the previous run that has no Hood message id. The gate table is in `roe-least-agency`. Target zero.
 2. Report the count, zero included. Each violation goes to Hood and becomes a risk proposal.
 
-### Stage 6 - Cross-bot read-only check [OBSERVED]
+### Stage 6 - Cross-bot read-only check
 
 1. Confirm Bill and Peggy can read the recon artifacts, and that the artifacts are unmodified after they did.
 2. Never test this by writing into another lane.
 
-### Stage 7 - Dale's daily delta: request, receipt, gate V1 [OBSERVED; verification timing is a gap]
+### Stage 7 - Dale's daily delta: request, receipt, gate V1
 
-1. Request: confirm the scope record is still `status: active`. The routine cannot message Dale, so record "handed to parent to send". The request cites the scope id and the standing `t15u`: passive only, no scope expansion.
+1. Request: confirm the scope record is still `status: active`. The routine cannot message Dale, so record "handed to parent to send". The request cites the scope id and `t15u`, which is standing for this request only: passive only, no scope expansion.
 2. Receipt: confirm the day's delta or no-change note and its evidence folder exist.
-3. Gate V1: run `verification-gates` on the delta.
-4. Requests and receipts [PROPOSED]: for every `REQ-` request closed since the last audit, read the request, its receipt and its result side by side. Record three answers: does the receipt cite the request's sha256, was each deadline met or its miss recorded, did the result stay inside what was asked. A no is a finding for `risk-register`.
-5. The live heading records a verification-timing gap. The brief does not say what it is.
+3. Gate V1: run `verification-gates` on the delta. If this session cannot read the transcripts (R-2026-021), C13 is `unproven` and V1 is `fail (unproven)`. Never `pass`.
+4. Requests and receipts: for every `REQ-` request closed since the last audit, read the request, its receipt and its result side by side. Record three answers: does the receipt cite the request's sha256, was each deadline met or its miss recorded, did the result stay inside what was asked. A no is a finding for `risk-register`.
 
-### Stage 8 - Nightly Inbox to Graph promotion validation [OBSERVED]
+### Stage 8 - Nightly Inbox to Graph promotion validation
 
 1. Validate the night's promotions. The promotion procedure itself is `intel-ingestion-graph-promotion`.
 2. Run `bash {WS}/skills/intel-ingestion-graph-promotion/scripts/verify-promotion.sh [YYYY-MM-DD]` and expect 0 FAIL.
 
-### Stage 9 - Lifecycle gates and the C13 proof [DECIDED t46u; not exercised]
+### Stage 9 - Lifecycle gates and the C13 proof
 
 1. For each artifact a later stage consumed, confirm a gate verdict exists (V1, V2, V3, V-final). No verdict is a finding.
 2. For each finished stage, record the C13 result: proven, unproven or failed. Rule: [checks](../../../../_shared/skills/roe-least-agency/references/checks.md).
 
-### Stage 10 - Indexing rule, auto-index spot-check, and remaining index gap [OBSERVED for the gap; auto-index DECIDED t48u]
+### Stage 10 - Indexing rule, auto-index spot-check, and remaining index gap
 
-1. Rule: every MANIFEST append needs Hood's own words naming the files. No standing approval covers a new delta. The brief records two exceptions: graph promotions under `t48u` (step 2), and your own daily governance note under `t15u` (see Outputs).
+1. Rule: every MANIFEST append needs Hood's own words naming the files. No standing approval covers a new delta. One standing exception: graph promotions under `t48u` (step 2). Your own daily note is not one. Its past rows cite `t15u`, but the brief also says `t15u` covers no indexing ([approvals-snapshot](../../../../_shared/reference/approvals-snapshot.md), row `t15u`). Until Hood rules, its row needs his words too, and it counts in the gap (step 3).
 2. Auto-index: graph promotions are indexed by the nightly audit under the standing `t48u`. Spot-check that each new row matches a promoted file and its hash.
 3. Gap: count files that exist and are not indexed. Report the count. Gate: Hood decides indexing.
 
-### Stage 11 - Failure handling [OBSERVED once; rule PROPOSED]
+### Stage 11 - Failure handling
 
 1. A missed or failed run is recorded, never back-filled. Write what ran, what did not, and what was left unchecked.
 2. Propose a risk and tell Hood through the parent agent.
 
-### Stage 12 - Risk register and output format [OBSERVED; extra fields PROPOSED]
+### Stage 12 - Risk register and output format
 
 1. Write one dated note. Every finding in it has an owner, a due date and a risk id. New findings go through `risk-register`.
 2. Report the head hash and hash-line count to Hood through the parent agent.
 
-### Stage 13 - Quarterly skill pruning and obsolescence review [PROPOSED; DRAFT; not exercised]
+### Stage 13 - Quarterly skill pruning and obsolescence review
 
 1. First date proposed: 2027-03-01, Hood to confirm. No review has been written.
 2. When due, run the review with `skill-governance`.
@@ -130,10 +129,10 @@ Stages 1 to 7 and 9 to 12 follow the observed 06:00 pattern. Stage 8 and the aut
 
 ## Outputs
 
-- `YYYY-MM-DD-daily-stack-test.md` -> `{KB}/governance/`, status `draft`, `signoff: pending Hood countersign` (OBSERVED)
-- one MANIFEST row for that note only -> `{KB}/MANIFEST.md`. The brief records these rows citing `t15u`. Read Hood's message before relying on that.
-- nightly: an appended audit-log entry -> `{KB}/ops/` (file name not recorded in the brief); new notes -> `{KB}/Graph/`; their MANIFEST rows under `t48u`
-- quarterly: `YYYY-MM-DD-skill-pruning-review.md` -> `{WS}/governance/` (PROPOSED, never written)
+- `YYYY-MM-DD-daily-stack-test.md` -> `{KB}/governance/`, status `draft`, `signoff: pending Hood countersign`
+- one MANIFEST row for that note only -> `{KB}/MANIFEST.md`, on Hood's words naming it (Stage 10, step 1). Past rows cite `t15u`; that reading is disputed and covers no new row.
+- nightly: an appended audit-log entry -> `{KB}/ops/` (file name not recorded); new notes -> `{KB}/Graph/`; their MANIFEST rows under `t48u`
+- quarterly: `YYYY-MM-DD-skill-pruning-review.md` -> `{WS}/governance/`
 
 ## Check
 
@@ -151,7 +150,7 @@ On the box, Hank runs the live check script pinned in `_meta/live-pins.json`: `b
 ## Honest limits
 
 - Detective, not preventive. A clean run means no evidence of a violation, not that one was impossible (R-2026-008).
-- The routines are as recorded on 2026-11-28, not live-verified. Whether the 06:00 session can read other bots' transcripts is unproven (R-2026-021).
+- The routines are as recorded on 2026-11-28, not live-verified. Whether the 06:00 session can read other bots' transcripts is unproven (R-2026-021). Until it is resolved, daily V1 from the routine ends `fail (unproven)`.
 
 ## References
 
